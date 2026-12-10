@@ -28,6 +28,9 @@
           <button id="btn-historial" class="icono" aria-label="Historial">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 2" /></svg>
           </button>
+          <button id="btn-sonido" class="icono" aria-pressed="true" aria-label="Sonido activado">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12" class="ondas" /><path d="M16 9l6 6M22 9l-6 6" class="tachado" /></svg>
+          </button>
           <button id="btn-vibrar" class="icono" aria-pressed="true" aria-label="Vibración activada">
             <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 8v8M21 8v8" class="ondas" /></svg>
           </button>
@@ -234,7 +237,10 @@
 
       <div class="tarjeta">
         <h3>Vibración</h3>
-        <p>Las teclas vibran al pulsarlas. Puedes quitarlo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 8v8M21 8v8" /></svg> de arriba. En iPhone hace falta iOS 18 o posterior, y que el modo silencio y la vibración del sistema lo permitan.</p>
+        <p>Las teclas vibran al pulsarlas. Puedes quitarlo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 8v8M21 8v8" /></svg> de arriba.</p>
+        <p>En <b>iPhone</b> Safari no deja vibrar a las webs, así que la calculadora usa el «toque» nativo de iOS: notarás un golpecito en cada pulsación (uno por toque, sin patrones). Necesita iOS 18 o posterior y tener activada la respuesta háptica del sistema (Ajustes › Sonidos y vibraciones).</p>
+        <h3>Sonido</h3>
+        <p>Cada tecla suena como una nota, el <kbd>=</kbd> toca un acorde (más agudo cuanto más larga es tu racha 🔥) y los resultados plecativos brillan. Quítalo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>. En iPhone, si el interruptor de silencio está activado no se oye.</p>
       </div>
 
       <div class="tarjeta">
@@ -273,8 +279,6 @@
 
   <div id="toasts" class="toasts" aria-live="polite"></div>
   <div id="particulas" class="particulas" aria-hidden="true"></div>
-  <!-- iOS 18+ no tiene navigator.vibrate(): pulsar un interruptor nativo produce un toque háptico. -->
-  <label id="haptico" class="haptico" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
   <script type="module" src="app.js"></script>
 </body>

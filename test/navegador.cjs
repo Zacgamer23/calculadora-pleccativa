@@ -22,10 +22,20 @@ async function probarMovil(navegador, url, dispositivo, capturas, errores) {
   pagina.on('console', (m) => m.type() === 'error' && errores.push(`[${dispositivo}] ${m.text()}`));
   pagina.on('pageerror', (e) => errores.push(`[${dispositivo}] ${e.message}`));
   // Registrar las vibraciones pedidas (navigator.vibrate) para comprobarlas.
-  await pagina.addInitScript(() => {
+  const esIPhone = dispositivo.startsWith('iPhone');
+  await pagina.addInitScript((iphone) => {
     window.__vibraciones = [];
-    if ('vibrate' in navigator) navigator.vibrate = (p) => { window.__vibraciones.push(p); return true; };
-  });
+    window.__ticsIOS = 0;
+    window.__notas = 0;
+    if (iphone) {
+      // Como Safari en iPhone: sin navigator.vibrate y con <input switch>.
+      delete Navigator.prototype.vibrate;
+      Object.defineProperty(HTMLInputElement.prototype, 'switch', { get() { return this.hasAttribute('switch'); }, configurable: true });
+      addEventListener('change', (e) => { if (e.target.matches?.('input[switch]')) window.__ticsIOS++; }, true);
+    } else if ('vibrate' in navigator) navigator.vibrate = (p) => { window.__vibraciones.push(p); return true; };
+    const iniciar = OscillatorNode.prototype.start;
+    OscillatorNode.prototype.start = function (...a) { window.__notas++; return iniciar.apply(this, a); };
+  }, esIPhone);
   await pagina.goto(url);
 
   const resultado = async () => (await pagina.textContent('#resultado')).replace(/\s+/g, '');
@@ -132,6 +142,9 @@ async function probarMovil(navegador, url, dispositivo, capturas, errores) {
     return { ancho: document.documentElement.scrollWidth, vw: innerWidth, fondoTeclado: t.bottom, arribaTabs: tabs.top, scroll: document.scrollingElement.scrollHeight, vh: innerHeight };
   });
   assert.ok(medidas.ancho <= medidas.vw, `sin desborde horizontal (${medidas.ancho} > ${medidas.vw})`);
+  assert.equal(medidas.vw, devices[dispositivo].viewport.width, 'nada ensancha la página');
+  const barra = await pagina.evaluate(() => [...document.querySelectorAll('.barra > *, .barra-acciones > *')].every((e) => e.getBoundingClientRect().right <= innerWidth));
+  assert.ok(barra, 'la barra de arriba cabe');
   assert.ok(medidas.fondoTeclado <= medidas.arribaTabs + 1, 'el teclado no queda tapado por las pestañas');
   assert.ok(medidas.scroll <= medidas.vh + 1, 'la calculadora cabe en la pantalla');
 
@@ -145,6 +158,38 @@ async function probarMovil(navegador, url, dispositivo, capturas, errores) {
     assert.equal(await pagina.evaluate(() => window.__vibraciones.length), antes, 'se puede desactivar');
     await pagina.tap('#btn-vibrar');
   }
+
+  // 13) iPhone: cada toque activa el interruptor nativo una vez (tic háptico)
+  //     y el clic llega a la tecla una sola vez.
+  if (esIPhone) {
+    assert.ok(await pagina.$('.tecla > .haptico-capa input[switch]'), 'capa háptica en las teclas');
+    await tocar('ac');
+    const tics = await pagina.evaluate(() => window.__ticsIOS);
+    await tocar('1', '2', '3');
+    assert.equal(await pagina.textContent('#expresion'), '123', 'cada toque escribe una sola vez');
+    assert.equal(await pagina.evaluate(() => window.__ticsIOS), tics + 3, 'un tic por toque');
+    await pagina.tap('#btn-vibrar');
+    await tocar('4');
+    assert.equal(await pagina.evaluate(() => window.__ticsIOS), tics + 4, 'sin tics con la vibración desactivada');
+    assert.equal(await pagina.textContent('#expresion'), '1234', 'las teclas siguen funcionando sin la capa');
+    await pagina.tap('#btn-vibrar');
+    await tocar('5');
+    assert.equal(await pagina.evaluate(() => window.__ticsIOS), tics + 5, 'vuelve a vibrar');
+  } else {
+    assert.equal(await pagina.$('.haptico-capa'), null, 'sin capa háptica fuera del iPhone');
+  }
+
+  // 14) Sonido: suena al pulsar y se puede silenciar.
+  const notas = await pagina.evaluate(() => window.__notas);
+  assert.ok(notas > 20, `las teclas suenan (${notas})`);
+  await pagina.tap('#btn-sonido');
+  assert.equal(await pagina.getAttribute('#btn-sonido', 'aria-pressed'), 'false');
+  const silencio = await pagina.evaluate(() => window.__notas);
+  await tocar('ac', '7', '=');
+  assert.equal(await pagina.evaluate(() => window.__notas), silencio, 'el sonido se puede quitar');
+  await pagina.reload();
+  assert.equal(await pagina.getAttribute('#btn-sonido', 'aria-pressed'), 'false', 'se recuerda');
+  await pagina.tap('#btn-sonido');
 
   if (capturas) {
     await tocar('ac', '-', '2', '×', '-', '3');

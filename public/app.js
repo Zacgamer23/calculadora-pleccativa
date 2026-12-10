@@ -1,5 +1,6 @@
 import { evaluar, ErrorPlecativo, partesDecimales, POSITIVO, PLECATIVO } from './plecativo.js';
 import { Editor } from './editor.js';
+import * as sonido from './sonido.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -13,13 +14,13 @@ const el = {
   cientifico: $('cientifico'),
   btnModo: $('btn-modo'),
   btnVibrar: $('btn-vibrar'),
+  btnSonido: $('btn-sonido'),
   historial: $('historial'),
   historialVacio: $('historial-vacio'),
   hoja: $('hoja-historial'),
   hojaFondo: $('hoja-fondo'),
   toasts: $('toasts'),
   particulas: $('particulas'),
-  haptico: $('haptico'),
 };
 
 const COLORES = ['#2ee6a6', '#ff5d7a', '#b388ff'];
@@ -50,6 +51,7 @@ const estado = {
   decimal: false, // ver el resultado en decimal en vez de fracción
   racha: 0,
   vibracion: guardado.leer('vibracion', true),
+  sonido: guardado.leer('sonido', true),
   cientifica: guardado.leer('cientifica', false),
   logros: new Set(guardado.leer('logros', [])),
   historial: [],
@@ -60,9 +62,13 @@ const estado = {
 }
 
 // ---------------------------------------------------------------------------
-// Vibración (Android: navigator.vibrate; iPhone con iOS 18+: interruptor nativo)
+// Vibración
+// Android: navigator.vibrate() con patrones.
+// iPhone: Safari no tiene navigator.vibrate y desde iOS 26.5 ignora los toques
+// lanzados por código. Lo único que funciona es que el dedo pulse de verdad un
+// interruptor nativo (<input type="checkbox" switch>): cada botón lleva encima
+// una etiqueta invisible que lo activa y produce el «tic» del sistema.
 
-const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 const PATRONES = {
   tecla: 8,
   fuerte: 14,
@@ -70,17 +76,33 @@ const PATRONES = {
   plec: [18, 45, 18, 45, 40],
   error: [45, 55, 45],
 };
+const vibraAndroid = typeof navigator.vibrate === 'function';
+const hapticaIOS = !vibraAndroid
+  && (/iP(hone|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+  && 'switch' in HTMLInputElement.prototype;
 
 function vibrar(tipo) {
-  if (!estado.vibracion) return;
-  const patron = PATRONES[tipo] ?? 8;
-  if (typeof navigator.vibrate === 'function') {
-    try { navigator.vibrate(patron); } catch { /* sin permiso */ }
-  } else if (esIOS) {
-    el.haptico.click();
-    // Para patrones de varios toques, otro toque un poco después.
-    if (Array.isArray(patron) && patron.length > 2) setTimeout(() => el.haptico.click(), 90);
-  }
+  if (!estado.vibracion || !vibraAndroid) return;
+  try { navigator.vibrate(PATRONES[tipo] ?? 8); } catch { /* sin permiso */ }
+}
+
+// Pone la capa háptica sobre un botón. El clic de la etiqueta llega al botón
+// de forma natural; el del interruptor se para para no contar dos veces.
+function haptico(boton) {
+  if (!hapticaIOS || boton.querySelector(':scope > .haptico-capa')) return;
+  const capa = document.createElement('label');
+  capa.className = 'haptico-capa';
+  capa.setAttribute('aria-hidden', 'true');
+  const sw = document.createElement('input');
+  sw.type = 'checkbox';
+  sw.setAttribute('switch', '');
+  sw.tabIndex = -1;
+  sw.addEventListener('click', (ev) => ev.stopPropagation());
+  sw.addEventListener('change', (ev) => ev.stopPropagation());
+  capa.append(sw);
+  const pos = getComputedStyle(boton).position;
+  if (!pos || pos === 'static') boton.style.position = 'relative';
+  boton.append(capa);
 }
 
 // ---------------------------------------------------------------------------
@@ -261,7 +283,11 @@ function logro(id) {
   estado.logros.add(id);
   guardado.escribir('logros', [...estado.logros]);
   const [emoji, titulo, detalle] = LOGROS[id];
-  setTimeout(() => toast(emoji, titulo, detalle), 350);
+  setTimeout(() => {
+    toast(emoji, titulo, detalle);
+    sonido.logro();
+    vibrar('plec');
+  }, 350);
 }
 
 function comprobarLogros(textoExpr, r) {
@@ -277,6 +303,7 @@ function pintarRacha(subir) {
   el.racha.hidden = estado.racha < 2;
   if (estado.racha >= 2) {
     el.racha.textContent = `🔥 ×${estado.racha}`;
+    el.racha.classList.toggle('fuego', estado.racha >= 5);
     if (subir) {
       el.racha.classList.remove('pop');
       void el.racha.offsetWidth;
@@ -317,6 +344,10 @@ function calcular() {
   explotar(el.resultado, plec ? [COLORES[2], '#fff', '#8b5cff', '#e2d4ff'] : [r.esCero() ? '#ffffff' : COLORES[r.signo], '#ffffff'], plec ? 34 : 16);
   if (plec) letrero(FRASES_PLEC[Math.floor(Math.random() * FRASES_PLEC.length)]);
   vibrar(plec ? 'plec' : 'igual');
+  if (r.esCero()) sonido.cero();
+  else sonido.igual(r.signo, estado.racha - 1);
+  if (estado.racha >= 3) sonido.racha(estado.racha);
+  sacudir(r.esCero() ? '#ffffff' : COLORES[r.signo], plec);
 
   anotarHistorial(anterior, r);
   comprobarLogros(textoExpr, r);
@@ -330,6 +361,7 @@ function mostrarError(mensaje) {
   void el.pantalla.offsetWidth;
   el.pantalla.classList.add('temblar', 'error');
   vibrar('error');
+  sonido.error();
 }
 
 // Si la operación es una raíz con índice múltiplo de 3, hay tres soluciones.
@@ -390,8 +422,10 @@ function pintarHistorial() {
       estado.recienCalculado = false;
       cerrarHistorial();
       vibrar('tecla');
+      sonido.funcion();
       actualizar();
     });
+    haptico(b);
     li.append(b);
     return li;
   }));
@@ -478,6 +512,38 @@ function pulsar(k) {
   actualizar();
 }
 
+// Sonido de cada tecla según su tipo.
+function sonarTecla(k) {
+  if (k === '=') return; // suena al calcular
+  if (/^[0-9]$/.test(k)) sonido.cifra(k);
+  else if (k === '+' || k === '-' || k === '|') sonido.signo(k);
+  else if (k === 'borrar') sonido.borrar();
+  else if (k === 'ac') sonido.todoFuera();
+  else if (k === '×' || k === '÷' || k === '(' || k === ')' || k === '.') sonido.madera();
+  else sonido.funcion();
+}
+
+function brillar(boton) {
+  boton.classList.remove('brilla');
+  void boton.offsetWidth;
+  boton.classList.add('brilla');
+}
+
+// El carácter recién escrito cae con un rebote.
+function caerUltimo() {
+  const c = el.expresion.querySelector('.ex-cursor')?.previousElementSibling;
+  if (c?.classList.contains('ex-c')) c.classList.add('ultimo-car');
+}
+
+// Golpe de pantalla y destello del color del resultado.
+function sacudir(color, fuerte) {
+  const p = el.pantalla;
+  p.style.setProperty('--destello', color + (fuerte ? 'cc' : '88'));
+  p.classList.remove('destello', 'golpe');
+  void p.offsetWidth;
+  p.classList.add('destello', 'golpe');
+}
+
 function ripple(boton, ev) {
   const caja = boton.getBoundingClientRect();
   const o = texto('span', 'onda');
@@ -501,7 +567,10 @@ for (const teclado of document.querySelectorAll('.teclado')) {
     if (!b) return;
     const k = b.dataset.k;
     if (k !== '=') vibrar(k === 'ac' || k === 'borrar' ? 'fuerte' : 'tecla');
+    sonarTecla(k);
+    brillar(b);
     pulsar(k);
+    if (/^[0-9.()+\-|×÷π]$/.test(k) || k === 'pi') caerUltimo();
   });
   teclado.addEventListener('contextmenu', (ev) => ev.preventDefault());
 }
@@ -513,6 +582,7 @@ for (const f of document.querySelectorAll('.flecha')) {
   f.addEventListener('click', (ev) => {
     ev.stopPropagation();
     vibrar('tecla');
+    sonido.madera();
     pulsar(f.dataset.k);
   });
 }
@@ -522,6 +592,7 @@ el.caja.addEventListener('click', (ev) => {
   if (estado.recienCalculado) estado.recienCalculado = false;
   if (!editor.tocar(ev.target, ev.clientX)) editor.alFinal();
   vibrar('tecla');
+  sonido.madera();
   actualizar();
 });
 
@@ -529,6 +600,7 @@ el.caja.addEventListener('click', (ev) => {
 el.resultado.addEventListener('click', () => {
   if (estado.recienCalculado && esFraccion(estado.ultimo)) {
     vibrar('tecla');
+    sonido.funcion();
     pulsar('sd');
   }
 });
@@ -569,26 +641,45 @@ el.btnModo.addEventListener('click', () => {
   guardado.escribir('cientifica', estado.cientifica);
   aplicarModo();
   vibrar('fuerte');
+  sonido.interruptor(estado.cientifica);
 });
 
 function aplicarVibracion() {
   el.btnVibrar.setAttribute('aria-pressed', String(estado.vibracion));
   el.btnVibrar.setAttribute('aria-label', estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
+  document.body.classList.toggle('sin-haptica', !estado.vibracion);
 }
+
+function aplicarSonido() {
+  sonido.setActivo(estado.sonido);
+  el.btnSonido.setAttribute('aria-pressed', String(estado.sonido));
+  el.btnSonido.setAttribute('aria-label', estado.sonido ? 'Sonido activado' : 'Sonido desactivado');
+}
+el.btnSonido.addEventListener('click', () => {
+  estado.sonido = !estado.sonido;
+  guardado.escribir('sonido', estado.sonido);
+  aplicarSonido();
+  sonido.desbloquear();
+  sonido.interruptor(true);
+  vibrar('igual');
+  toast(estado.sonido ? '🔊' : '🔇', estado.sonido ? 'Sonido activado' : 'Sonido desactivado');
+});
 el.btnVibrar.addEventListener('click', () => {
   estado.vibracion = !estado.vibracion;
   guardado.escribir('vibracion', estado.vibracion);
   aplicarVibracion();
   vibrar('igual');
+  sonido.interruptor(estado.vibracion);
   toast(estado.vibracion ? '📳' : '🔕', estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
 });
 
-$('btn-historial').addEventListener('click', () => { vibrar('tecla'); abrirHistorial(); });
+$('btn-historial').addEventListener('click', () => { vibrar('tecla'); sonido.abrir(); abrirHistorial(); });
 el.hojaFondo.addEventListener('click', cerrarHistorial);
 $('limpiar-historial').addEventListener('click', () => {
   estado.historial = [];
   guardado.escribir('historial', []);
   vibrar('fuerte');
+  sonido.todoFuera();
   pintarHistorial();
 });
 
@@ -617,6 +708,7 @@ function irA(id, { animar = true } = {}) {
 for (const tab of document.querySelectorAll('.tab')) {
   tab.addEventListener('click', () => {
     vibrar('tecla');
+    sonido.pestana();
     irA(tab.dataset.tab);
     if (tab.dataset.tab !== 'calc') $(tab.dataset.tab).scrollTop = 0;
   });
@@ -627,6 +719,10 @@ for (const tab of document.querySelectorAll('.tab')) {
 
 aplicarModo();
 aplicarVibracion();
+aplicarSonido();
+for (const b of document.querySelectorAll('.tecla, .flecha, .tab, .barra-acciones button, #limpiar-historial')) haptico(b);
+// El audio solo puede empezar tras un gesto del usuario.
+for (const tipo of ['pointerdown', 'touchend', 'keydown']) document.addEventListener(tipo, () => sonido.desbloquear(), { capture: true, passive: true });
 irA(location.hash.slice(1), { animar: false });
 moverAguja(null);
 actualizar();
