@@ -2,9 +2,8 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "calculadora-pleccativa",
   "compatibility_date": "2026-12-01",
-  // Sitio estático: Cloudflare Workers sirve la carpeta public/ tal cual.
-  "assets": {
-    "directory": "./public",
-    "not_found_handling": "404-page"
-  }
+  // El Worker lleva dentro los archivos de public/ (ver scripts/construir-worker.mjs).
+  "main": "dist/worker.js",
+  "build": { "command": "node scripts/construir-worker.mjs" },
+  "workers_dev": true
 }

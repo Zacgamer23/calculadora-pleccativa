@@ -6,6 +6,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
+    "build": "node scripts/construir-worker.mjs",
     "deploy": "wrangler deploy"
   },
   "license": "MIT",

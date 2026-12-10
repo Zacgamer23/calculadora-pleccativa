@@ -36,7 +36,8 @@ public/            sitio estático (sin dependencias ni compilación)
   pleccativo.js    reglas y evaluador de expresiones
   app.js           interfaz
 test/              pruebas
-wrangler.jsonc     configuración de Cloudflare Workers (recursos estáticos)
+scripts/construir-worker.mjs  empaqueta public/ dentro de un Worker (dist/worker.js)
+wrangler.jsonc     configuración de Cloudflare Workers
 ```
 
 ## Desarrollo
@@ -45,8 +46,12 @@ wrangler.jsonc     configuración de Cloudflare Workers (recursos estáticos)
 npm test                      # pruebas de las reglas (Node 20+)
 node test/navegador.cjs       # prueba de la interfaz con Playwright/Chromium
 npx wrangler dev              # servidor local
-npx wrangler deploy           # publicar en Cloudflare
+npx wrangler deploy           # construir y publicar en Cloudflare
 ```
+
+## Web publicada
+
+https://calculadora-pleccativa.calculadora-pleccativa.workers.dev
 
 ## Licencia
 

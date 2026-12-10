@@ -1,5 +1,6 @@
 // Prueba de la interfaz en Chromium con Playwright.
 // Uso: node test/navegador.cjs [carpeta-capturas]   (sirve ./public en un puerto local)
+//      URL_BASE=https://... node test/navegador.cjs   (prueba el sitio publicado)
 const { chromium } = require('playwright');
 const http = require('node:http');
 const fs = require('node:fs');
@@ -17,9 +18,10 @@ const servidor = http.createServer((req, res) => {
 
 (async () => {
   await new Promise((ok) => servidor.listen(0, ok));
-  const url = `http://localhost:${servidor.address().port}/`;
+  const url = process.env.URL_BASE || `http://localhost:${servidor.address().port}/`;
   const capturas = process.argv[2];
-  const navegador = await chromium.launch();
+  const proxy = process.env.URL_BASE && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
+  const navegador = await chromium.launch({ proxy });
   const errores = [];
   try {
     const pagina = await navegador.newPage({ viewport: { width: 1100, height: 900 } });
