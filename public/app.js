@@ -1,6 +1,7 @@
 import { evaluar, ErrorPlecativo, partesDecimales, POSITIVO, PLECATIVO } from './plecativo.js';
 import { Editor } from './editor.js';
 import * as sonido from './sonido.js';
+import { resolverTexto } from './ecuaciones.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -10,7 +11,6 @@ const el = {
   extra: $('extra'),
   pantalla: $('pantalla'),
   aguja: $('aguja'),
-  racha: $('racha'),
   cientifico: $('cientifico'),
   btnModo: $('btn-modo'),
   btnVibrar: $('btn-vibrar'),
@@ -21,9 +21,15 @@ const el = {
   hojaFondo: $('hoja-fondo'),
   toasts: $('toasts'),
   particulas: $('particulas'),
+  pantallaEcu: $('pantalla-ecu'),
+  ecuExpresion: $('ecu-expresion'),
+  ecuCaja: $('ecu-caja'),
+  soluciones: $('soluciones'),
+  ecuExtra: $('ecu-extra'),
 };
 
-const COLORES = ['#2ee6a6', '#ff5d7a', '#b388ff'];
+const COLORES = ['#1f7a4a', '#cc3a1f', '#2b3fcf'];
+const TINTA = '#1d1b17';
 const CLASE_SIGNO = ['s-pos', 's-neg', 's-plec'];
 const SIMBOLO_VISIBLE = ['+', '−', '|'];
 
@@ -49,7 +55,6 @@ const estado = {
   ultimo: null, // último resultado (Plecativo)
   recienCalculado: false, // se acaba de pulsar "=" y se muestra el resultado
   decimal: false, // ver el resultado en decimal en vez de fracción
-  racha: 0,
   vibracion: guardado.leer('vibracion', true),
   sonido: guardado.leer('sonido', true),
   cientifica: guardado.leer('cientifica', false),
@@ -216,8 +221,9 @@ function moverAguja(p) {
   el.aguja.style.color = COLORES[p.signo];
 }
 
-function colorFondo(p) {
-  document.documentElement.style.setProperty('--brillo', p && !p.esCero() ? COLORES[p.signo] : '#b388ff');
+// Franja lateral de la pantalla con el color del último resultado.
+function colorFondo(p, pantalla = el.pantalla) {
+  pantalla.style.setProperty('--franja', p && !p.esCero() ? COLORES[p.signo] : 'transparent');
 }
 
 function explotar(origen, colores, cantidad) {
@@ -239,10 +245,10 @@ function explotar(origen, colores, cantidad) {
   }
 }
 
-const FRASES_PLEC = ['¡PLECATIVO!', '|NCREÍBLE', '¡BARRA!', '|ÉPICO|', '¡TERCER TIPO!'];
-function letrero(textoLetrero) {
+const FRASES_PLEC = ['PLECATIVO', 'TERCER TIPO', '|PLECATIVO|'];
+function letrero(textoLetrero, pantalla = el.pantalla) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const caja = el.pantalla.getBoundingClientRect();
+  const caja = pantalla.getBoundingClientRect();
   const l = texto('div', 'letrero', textoLetrero);
   l.style.left = caja.left + caja.width / 2 + 'px';
   l.style.top = caja.top + caja.height / 2 + 'px';
@@ -252,39 +258,39 @@ function letrero(textoLetrero) {
 
 // Los avisos salen de uno en uno.
 let colaAvisos = Promise.resolve();
-function toast(emoji, titulo, detalle) {
+function toast(titulo, detalle) {
   colaAvisos = colaAvisos.then(() => new Promise((listo) => {
-    mostrarAviso(emoji, titulo, detalle);
+    mostrarAviso(titulo, detalle);
     setTimeout(listo, 2300);
   }));
 }
 
-function mostrarAviso(emoji, titulo, detalle) {
+function mostrarAviso(titulo, detalle) {
   const t = texto('div', 'toast');
   const cuerpo = texto('div');
   cuerpo.append(texto('span', '', titulo));
   if (detalle) cuerpo.append(texto('small', '', detalle));
-  t.append(texto('span', 'emoji', emoji), cuerpo);
+  t.append(cuerpo);
   el.toasts.append(t);
   setTimeout(() => t.remove(), 2700);
 }
 
+// Avisos que salen una sola vez, la primera vez que aparece cada regla.
 const LOGROS = {
-  plec: ['✨', '¡Tu primer plecativo!', 'Has descubierto el tercer tipo de número'],
-  menosmenos: ['🤯', 'Negativo × negativo', '…¡da plecativo!'],
-  anulados: ['💥', '¡Se anularon!', 'Cada número tiene dos opuestos'],
-  raiz: ['🌱', 'Raíz imposible… o no', 'Aquí los negativos sí tienen raíz'],
-  fraccion: ['🍕', 'Fraccionario', 'Los resultados salen exactos'],
-  racha: ['🔥', '¡Racha de 10!', 'Eres una máquina plecativa'],
+  plec: ['Tu primer plecativo', 'El tercer tipo de número'],
+  menosmenos: ['Negativo × negativo', 'da plecativo'],
+  anulados: ['Se anularon', 'Cada número tiene dos opuestos'],
+  raiz: ['Raíz de un no positivo', 'Aquí también tiene solución'],
+  fraccion: ['Resultado exacto', 'Toca el resultado para verlo en decimal'],
 };
 
 function logro(id) {
   if (estado.logros.has(id)) return;
   estado.logros.add(id);
   guardado.escribir('logros', [...estado.logros]);
-  const [emoji, titulo, detalle] = LOGROS[id];
+  const [titulo, detalle] = LOGROS[id];
   setTimeout(() => {
-    toast(emoji, titulo, detalle);
+    toast(titulo, detalle);
     sonido.logro();
     vibrar('plec');
   }, 350);
@@ -296,20 +302,6 @@ function comprobarLogros(textoExpr, r) {
   if (r.esCero() && /\d/.test(textoExpr) && /[|]/.test(textoExpr) && /[+\-|]\s*\(?\s*[+\-|]?\d/.test(textoExpr)) logro('anulados');
   if (/√|raiz/.test(textoExpr) && r.signo !== POSITIVO) logro('raiz');
   if (esFraccion(r)) logro('fraccion');
-  if (estado.racha >= 10) logro('racha');
-}
-
-function pintarRacha(subir) {
-  el.racha.hidden = estado.racha < 2;
-  if (estado.racha >= 2) {
-    el.racha.textContent = `🔥 ×${estado.racha}`;
-    el.racha.classList.toggle('fuego', estado.racha >= 5);
-    if (subir) {
-      el.racha.classList.remove('pop');
-      void el.racha.offsetWidth;
-      el.racha.classList.add('pop');
-    }
-  }
 }
 
 // ---------------------------------------------------------------------------
@@ -330,7 +322,6 @@ function calcular() {
   estado.ultimo = r;
   estado.recienCalculado = true;
   estado.decimal = false;
-  estado.racha += 1;
 
   pintarExpresion();
   pintarResultado(r, { animar: true });
@@ -338,24 +329,20 @@ function calcular() {
   mostrarOtrasRaices();
   moverAguja(r);
   colorFondo(r);
-  pintarRacha(true);
 
   const plec = r.signo === PLECATIVO && !r.esCero();
-  explotar(el.resultado, plec ? [COLORES[2], '#fff', '#8b5cff', '#e2d4ff'] : [r.esCero() ? '#ffffff' : COLORES[r.signo], '#ffffff'], plec ? 34 : 16);
+  explotar(el.resultado, plec ? [COLORES[2], '#18258a', '#8a96ee'] : [r.esCero() ? TINTA : COLORES[r.signo], TINTA], plec ? 24 : 10);
   if (plec) letrero(FRASES_PLEC[Math.floor(Math.random() * FRASES_PLEC.length)]);
   vibrar(plec ? 'plec' : 'igual');
   if (r.esCero()) sonido.cero();
-  else sonido.igual(r.signo, estado.racha - 1);
-  if (estado.racha >= 3) sonido.racha(estado.racha);
-  sacudir(r.esCero() ? '#ffffff' : COLORES[r.signo], plec);
+  else sonido.igual(r.signo);
+  sacudir(r.esCero() ? TINTA : COLORES[r.signo]);
 
   anotarHistorial(anterior, r);
   comprobarLogros(textoExpr, r);
 }
 
 function mostrarError(mensaje) {
-  estado.racha = 0;
-  pintarRacha(false);
   el.extra.replaceChildren(texto('span', 'error-txt', mensaje));
   el.pantalla.classList.remove('temblar');
   void el.pantalla.offsetWidth;
@@ -530,15 +517,14 @@ function brillar(boton) {
 }
 
 // El carácter recién escrito cae con un rebote.
-function caerUltimo() {
-  const c = el.expresion.querySelector('.ex-cursor')?.previousElementSibling;
+function caerUltimo(contenedor = el.expresion) {
+  const c = contenedor.querySelector('.ex-cursor')?.previousElementSibling;
   if (c?.classList.contains('ex-c')) c.classList.add('ultimo-car');
 }
 
 // Golpe de pantalla y destello del color del resultado.
-function sacudir(color, fuerte) {
-  const p = el.pantalla;
-  p.style.setProperty('--destello', color + (fuerte ? 'cc' : '88'));
+function sacudir(color, p = el.pantalla) {
+  p.style.setProperty('--destello', color);
   p.classList.remove('destello', 'golpe');
   void p.offsetWidth;
   p.classList.add('destello', 'golpe');
@@ -567,8 +553,14 @@ for (const teclado of document.querySelectorAll('.teclado')) {
     if (!b) return;
     const k = b.dataset.k;
     if (k !== '=') vibrar(k === 'ac' || k === 'borrar' ? 'fuerte' : 'tecla');
-    sonarTecla(k);
     brillar(b);
+    if (teclado.dataset.destino === 'ecu') {
+      if (k !== 'resolver') sonarTecla(k === '=' ? '×' : k);
+      pulsarEcu(k);
+      if (/^[0-9.()+\-|×÷x=]$/.test(k)) caerUltimo(el.ecuExpresion);
+      return;
+    }
+    sonarTecla(k);
     pulsar(k);
     if (/^[0-9.()+\-|×÷π]$/.test(k) || k === 'pi') caerUltimo();
   });
@@ -583,7 +575,8 @@ for (const f of document.querySelectorAll('.flecha')) {
     ev.stopPropagation();
     vibrar('tecla');
     sonido.madera();
-    pulsar(f.dataset.k);
+    if (f.closest('#ecu')) pulsarEcu(f.dataset.k);
+    else pulsar(f.dataset.k);
   });
 }
 
@@ -608,6 +601,18 @@ el.resultado.addEventListener('click', () => {
 // Teclado físico (ordenador)
 document.addEventListener('keydown', (ev) => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if (!$('ecu').hidden) {
+    const mapaEcu = {
+      Enter: 'resolver', '=': '=', Backspace: 'borrar', Escape: 'ac', Delete: 'ac',
+      ArrowLeft: 'izq', ArrowRight: 'der', '*': '×', x: 'x', X: 'x', '/': '÷', ':': '÷',
+      ',': '.', '|': '|', '+': '+', '-': '-', r: 'raiz2', f: 'frac',
+    };
+    const k = mapaEcu[ev.key] ?? (/^[0-9.()]$/.test(ev.key) ? ev.key : null);
+    if (!k) return;
+    ev.preventDefault();
+    pulsarEcu(k);
+    return;
+  }
   if ($('calc').hidden || !el.hoja.hidden) {
     if (ev.key === 'Escape') cerrarHistorial();
     return;
@@ -626,6 +631,135 @@ document.addEventListener('keydown', (ev) => {
     setTimeout(() => boton.classList.remove('pulsada'), 110);
   }
   pulsar(k);
+});
+
+
+// ---------------------------------------------------------------------------
+// Ecuaciones
+
+const editorEcu = new Editor();
+const ecu = { resuelta: false };
+const PISTA_ECU = 'Escribe una ecuación con x y pulsa Resolver';
+
+function pintarEcuacion() {
+  editorEcu.dibujar(el.ecuExpresion, { conCursor: true });
+  const cursor = el.ecuExpresion.querySelector('.ex-cursor');
+  if (cursor) cursor.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+function limpiarSoluciones() {
+  ecu.resuelta = false;
+  el.pantallaEcu.classList.remove('error');
+  el.ecuExtra.replaceChildren();
+  el.soluciones.replaceChildren(texto('span', 'pista', editorEcu.estaVacio() ? PISTA_ECU : ''));
+  colorFondo(null, el.pantallaEcu);
+}
+
+function pulsarEcu(k) {
+  switch (k) {
+    case 'resolver': resolverEcuacion(); return;
+    case 'ac': editorEcu.limpiar(); break;
+    case 'borrar': editorEcu.borrar(); break;
+    case 'izq': editorEcu.izquierda(); break;
+    case 'der': editorEcu.derecha(); break;
+    case 'pot2': editorEcu.potencia('2'); break;
+    case 'raiz2': editorEcu.raizN(null); break;
+    case 'frac': editorEcu.fraccion(); break;
+    default:
+      if (/^[0-9.()+\-|×÷x=]$/.test(k)) editorEcu.caracter(k);
+      else return;
+  }
+  pintarEcuacion();
+  limpiarSoluciones();
+}
+
+function errorEcuacion(mensaje) {
+  el.soluciones.replaceChildren();
+  el.ecuExtra.replaceChildren(texto('span', 'error-txt', mensaje));
+  el.pantallaEcu.classList.remove('temblar');
+  void el.pantallaEcu.offsetWidth;
+  el.pantallaEcu.classList.add('temblar', 'error');
+  vibrar('error');
+  sonido.error();
+}
+
+const NOMBRE_SIGNO = ['positivos', 'negativos', 'plecativos'];
+const cifra = (v) => conComa(Number(v.toPrecision(6)).toString());
+
+function resolverEcuacion() {
+  if (editorEcu.estaVacio()) { errorEcuacion('Escribe primero una ecuación.'); return; }
+  // El "=" de la ecuación tiene que estar fuera de fracciones, raíces y potencias.
+  const iguales = editorEcu.raiz.filter((n) => n.t === 'c' && n.v === '=').length;
+  const texto_ = editorEcu.aTexto();
+  if ((texto_.match(/=/g) ?? []).length !== iguales) { errorEcuacion('El = tiene que ir fuera de fracciones y raíces.'); return; }
+  let r;
+  try {
+    r = resolverTexto(texto_);
+  } catch (err) {
+    if (!(err instanceof ErrorPlecativo)) throw err;
+    errorEcuacion(err.message);
+    return;
+  }
+  ecu.resuelta = true;
+  el.pantallaEcu.classList.remove('error');
+  const nodos = [];
+  if (r.todos) {
+    nodos.push(texto('span', 'ninguna', 'Cualquier número es solución'));
+  } else {
+    r.soluciones.forEach((s, i) => {
+      const sol = texto('span', 'sol entra');
+      sol.style.animationDelay = i * 70 + 'ms';
+      sol.append(texto('span', 'sol-x', 'x'), texto('span', 'sol-igual', ' = '), ...nodosNumero(s.x));
+      nodos.push(sol);
+    });
+    if (!nodos.length && !r.intervalos.length) nodos.push(texto('span', 'ninguna', 'No tiene solución'));
+  }
+  el.soluciones.replaceChildren(...nodos);
+
+  // Línea de abajo: comprobación o explicación.
+  const extra = [];
+  if (!r.todos) {
+    for (const t of r.intervalos) {
+      extra.push(`Todos los ${NOMBRE_SIGNO[t.signo]} ` +
+        (t.desde <= 1.01e-6 && t.hasta >= 0.99e6 ? '' : `entre ${cifra(t.desde)} y ${cifra(t.hasta)} `) + 'son solución.');
+    }
+    if (r.soluciones.length === 1 && !r.intervalos.length) {
+      extra.push(r.soluciones[0].exacta ? 'Comprobado: los dos lados valen ' : 'Los dos lados valen ');
+    } else if (r.soluciones.length > 1) {
+      extra.push(`${r.soluciones.length} soluciones`);
+    } else if (!r.soluciones.length && !r.intervalos.length) {
+      extra.push('Ningún x entre 0,000001 y 1 000 000 la cumple.');
+    }
+  }
+  const linea = texto('span', 'otras', extra.join(' '));
+  if (r.soluciones.length === 1 && !r.intervalos.length && !r.todos) {
+    const b = texto('b', CLASE_SIGNO[r.soluciones[0].valor.signo]);
+    b.append(...nodosNumero(r.soluciones[0].valor));
+    linea.append(b);
+  }
+  el.ecuExtra.replaceChildren(linea);
+
+  const principal = r.soluciones[0]?.x;
+  colorFondo(principal ?? null, el.pantallaEcu);
+  if (r.soluciones.length || r.intervalos.length || r.todos) {
+    const color = principal && !principal.esCero() ? COLORES[principal.signo] : TINTA;
+    sacudir(color, el.pantallaEcu);
+    explotar(el.soluciones, [color, TINTA], 6 + 4 * r.soluciones.length);
+    if (principal && !principal.esCero()) sonido.igual(principal.signo);
+    else sonido.cero();
+    vibrar(r.soluciones.some((s) => s.x.signo === PLECATIVO && !s.x.esCero()) ? 'plec' : 'igual');
+  } else {
+    sonido.error();
+    vibrar('error');
+  }
+}
+
+// Tocar la ecuación coloca el cursor.
+el.ecuCaja.addEventListener('click', (ev) => {
+  if (!editorEcu.tocar(ev.target, ev.clientX)) editorEcu.alFinal();
+  vibrar('tecla');
+  sonido.madera();
+  pintarEcuacion();
 });
 
 // ---------------------------------------------------------------------------
@@ -662,7 +796,7 @@ el.btnSonido.addEventListener('click', () => {
   sonido.desbloquear();
   sonido.interruptor(true);
   vibrar('igual');
-  toast(estado.sonido ? '🔊' : '🔇', estado.sonido ? 'Sonido activado' : 'Sonido desactivado');
+  toast(estado.sonido ? 'Sonido activado' : 'Sonido desactivado');
 });
 el.btnVibrar.addEventListener('click', () => {
   estado.vibracion = !estado.vibracion;
@@ -670,7 +804,7 @@ el.btnVibrar.addEventListener('click', () => {
   aplicarVibracion();
   vibrar('igual');
   sonido.interruptor(estado.vibracion);
-  toast(estado.vibracion ? '📳' : '🔕', estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
+  toast(estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
 });
 
 $('btn-historial').addEventListener('click', () => { vibrar('tecla'); sonido.abrir(); abrirHistorial(); });
@@ -683,7 +817,7 @@ $('limpiar-historial').addEventListener('click', () => {
   pintarHistorial();
 });
 
-const PESTANAS = ['calc', 'que', 'como'];
+const PESTANAS = ['calc', 'ecu', 'que', 'como'];
 function irA(id, { animar = true } = {}) {
   if (!PESTANAS.includes(id)) id = 'calc';
   for (const p of PESTANAS) {
@@ -726,3 +860,5 @@ for (const tipo of ['pointerdown', 'touchend', 'keydown']) document.addEventList
 irA(location.hash.slice(1), { animar: false });
 moverAguja(null);
 actualizar();
+pintarEcuacion();
+limpiarSoluciones();

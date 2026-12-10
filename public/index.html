@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d0b1f">
+  <meta name="theme-color" content="#e7e1d4">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Plecativa">
   <title>Calculadora plecativa · el tercer tipo de número</title>
   <meta name="description" content="Calculadora de números plecativos (|3), el 'tercer tipo de número' del meme: además de positivos y negativos.">
@@ -16,8 +16,6 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <div class="fondo" aria-hidden="true"><div class="mancha m1"></div><div class="mancha m2"></div></div>
-
   <main id="app">
     <!-- ===================== CALCULADORA ===================== -->
     <section id="calc" class="pestana activa" aria-label="Calculadora">
@@ -38,7 +36,6 @@
       </header>
 
       <div class="pantalla" id="pantalla">
-        <span id="racha" class="racha" hidden></span>
         <div class="expresion-caja" id="expresion-caja">
           <div class="expresion" id="expresion" role="textbox" aria-label="Operación" tabindex="0"></div>
         </div>
@@ -107,6 +104,67 @@
           <button class="tecla" data-k="." aria-label="Coma decimal">,</button>
           <button class="tecla t-plec" data-k="|" aria-label="Plecativo">|</button>
           <button class="tecla t-igual" data-k="=" aria-label="Igual">=</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ECUACIONES ===================== -->
+    <section id="ecu" class="pestana" aria-label="Ecuaciones" hidden>
+      <header class="barra">
+        <h2 class="logo">Ecuaciones</h2>
+        <span class="barra-nota">con una incógnita <i class="mx">x</i></span>
+      </header>
+
+      <div class="pantalla" id="pantalla-ecu">
+        <div class="expresion-caja" id="ecu-caja">
+          <div class="expresion" id="ecu-expresion" role="textbox" aria-label="Ecuación" tabindex="0"></div>
+        </div>
+        <div class="soluciones" id="soluciones" aria-live="polite"></div>
+        <div class="fila-extra">
+          <div class="flechas">
+            <button class="flecha" data-k="izq" aria-label="Mover el cursor a la izquierda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+            <button class="flecha" data-k="der" aria-label="Mover el cursor a la derecha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+          </div>
+          <div class="extra" id="ecu-extra" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <div class="teclados">
+        <div class="teclado" id="teclado-ecu" data-destino="ecu">
+          <button class="tecla t-borrar" data-k="ac" aria-label="Borrar todo">AC</button>
+          <button class="tecla t-fn" data-k="borrar" aria-label="Borrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z" /><path d="M12 9l5 6M17 9l-5 6" /></svg>
+          </button>
+          <button class="tecla t-fn" data-k="(">(</button>
+          <button class="tecla t-fn" data-k=")">)</button>
+
+          <button class="tecla t-fn" data-k="pot2" aria-label="Al cuadrado"><span class="mx">x<sup>2</sup></span></button>
+          <button class="tecla t-fn" data-k="raiz2" aria-label="Raíz cuadrada"><span class="mx">√</span></button>
+          <button class="tecla t-fn" data-k="frac" aria-label="Fracción"><span class="mini-frac"><span>□</span><span>□</span></span></button>
+          <button class="tecla t-op" data-k="÷" aria-label="Dividir">÷</button>
+
+          <button class="tecla" data-k="7">7</button>
+          <button class="tecla" data-k="8">8</button>
+          <button class="tecla" data-k="9">9</button>
+          <button class="tecla t-op" data-k="×" aria-label="Multiplicar">×</button>
+
+          <button class="tecla" data-k="4">4</button>
+          <button class="tecla" data-k="5">5</button>
+          <button class="tecla" data-k="6">6</button>
+          <button class="tecla t-op t-neg" data-k="-" aria-label="Menos">−</button>
+
+          <button class="tecla" data-k="1">1</button>
+          <button class="tecla" data-k="2">2</button>
+          <button class="tecla" data-k="3">3</button>
+          <button class="tecla t-op t-pos" data-k="+" aria-label="Más">+</button>
+
+          <button class="tecla" data-k="0">0</button>
+          <button class="tecla" data-k="." aria-label="Coma decimal">,</button>
+          <button class="tecla t-plec" data-k="|" aria-label="Plecativo">|</button>
+          <button class="tecla t-x" data-k="x" aria-label="Incógnita x"><span class="mx">x</span></button>
+
+          <button class="tecla t-op t-ecu-igual" data-k="=" aria-label="Signo igual de la ecuación">=</button>
+          <button class="tecla t-igual t-resolver" data-k="resolver">Resolver</button>
         </div>
       </div>
     </section>
@@ -231,6 +289,12 @@
       </div>
 
       <div class="tarjeta">
+        <h3>Ecuaciones</h3>
+        <p>En la pestaña <b>Ecuaciones</b> escribe una igualdad con <kbd><i class="mx">x</i></kbd>, por ejemplo <code>|3 + x = 1</code>, y pulsa <kbd>Resolver</kbd>. Salen <b>todas</b> las soluciones, y aquí suele haber más de una: <code>3 + x = 1</code> tiene dos (<code>x = −2</code> y <code>x = |2</code>), y <code>x³ = 8</code> tiene tres.</p>
+        <p>Como la suma plecativa no es asociativa, no se despeja como en el colegio: la calculadora prueba los tres signos de <i>x</i> y busca dónde coinciden los dos lados, con <i>x</i> entre 0,000001 y 1 000 000. Si la solución es una fracción, se comprueba de forma exacta; si no, sale con <b>≈</b>.</p>
+      </div>
+
+      <div class="tarjeta">
         <h3>Valores aproximados</h3>
         <p>Si un resultado no es exacto (por ejemplo <code>√2</code> o <code>π</code>), aparece con <b>≈</b> delante.</p>
       </div>
@@ -240,7 +304,7 @@
         <p>Las teclas vibran al pulsarlas. Puedes quitarlo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 8v8M21 8v8" /></svg> de arriba.</p>
         <p>En <b>iPhone</b> Safari no deja vibrar a las webs, así que la calculadora usa el «toque» nativo de iOS: notarás un golpecito en cada pulsación (uno por toque, sin patrones). Necesita iOS 18 o posterior y tener activada la respuesta háptica del sistema (Ajustes › Sonidos y vibraciones).</p>
         <h3>Sonido</h3>
-        <p>Cada tecla suena como una nota, el <kbd>=</kbd> toca un acorde (más agudo cuanto más larga es tu racha 🔥) y los resultados plecativos brillan. Quítalo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>. En iPhone, si el interruptor de silencio está activado no se oye.</p>
+        <p>Cada tecla suena como una nota, el <kbd>=</kbd> toca un acorde y los resultados plecativos suenan distinto. Quítalo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16.5 8.5a5 5 0 0 1 0 7" /></svg>. En iPhone, si el interruptor de silencio está activado no se oye.</p>
       </div>
 
       <div class="tarjeta">
@@ -255,6 +319,10 @@
     <button class="tab activa" data-tab="calc" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3" /><path d="M8.5 6.5h7M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h.01M15 18h.01" /></svg>
       <span>Calcular</span>
+    </button>
+    <button class="tab" data-tab="ecu">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h7M4 15h7" /><path d="M15 7l5 10M20 7l-5 10" /></svg>
+      <span>Ecuaciones</span>
     </button>
     <button class="tab" data-tab="que">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h9M12 12 7.5 4.2M12 12l-4.5 7.8" /><circle cx="12" cy="12" r="1.6" /></svg>

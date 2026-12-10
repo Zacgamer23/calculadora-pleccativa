@@ -449,7 +449,7 @@ export function tokenizar(texto) {
       continue;
     }
     if (c === '□') throw new ErrorPlecativo('Hay un hueco sin rellenar.');
-    const palabra = /^(raiz|ans|pi|π|√)/i.exec(texto.slice(i));
+    const palabra = /^(raiz|ans|pi|π|√|x)/i.exec(texto.slice(i));
     if (palabra) {
       const p = palabra[0].toLowerCase();
       tokens.push({ tipo: 'id', valor: p === 'pi' ? 'π' : p });
@@ -465,6 +465,12 @@ export function tokenizar(texto) {
 }
 
 export function evaluar(texto, contexto = {}) {
+  return compilar(texto)(contexto);
+}
+
+// Analiza el texto una sola vez y devuelve una función (contexto) => Plecativo.
+// Así el solucionador de ecuaciones puede probar muchos valores de x deprisa.
+export function compilar(texto) {
   const tokens = tokenizar(texto);
   if (tokens.length === 0) throw new ErrorPlecativo('Escribe una operación.');
   let k = 0;
@@ -485,25 +491,28 @@ export function evaluar(texto, contexto = {}) {
     while (esOp(ver(), '+', '-', '|')) {
       const op = tokens[k++].valor;
       const der = termino();
-      if (op === '+') izq = izq.sumar(der);
-      else if (op === '-') izq = izq.restar(der);
-      else izq = izq.plecacion(der);
+      const a = izq;
+      if (op === '+') izq = (c) => a(c).sumar(der(c));
+      else if (op === '-') izq = (c) => a(c).restar(der(c));
+      else izq = (c) => a(c).plecacion(der(c));
     }
     return izq;
   }
 
-  // ¿Empieza aquí un factor que se multiplica sin "×"? (2π, 2√3, 2(3), (2)(3))
+  // ¿Empieza aquí un factor que se multiplica sin "×"? (2π, 2x, 2√3, 2(3), (2)(3))
   const empiezaImplicito = (t) => t && ((t.tipo === 'op' && t.valor === '(') || t.tipo === 'id');
 
   function termino() {
     let izq = factor();
     for (;;) {
+      const a = izq;
       if (esOp(ver(), '×', '÷')) {
         const op = tokens[k++].valor;
         const der = factor();
-        izq = op === '×' ? izq.multiplicar(der) : izq.dividir(der);
+        izq = op === '×' ? (c) => a(c).multiplicar(der(c)) : (c) => a(c).dividir(der(c));
       } else if (empiezaImplicito(ver())) {
-        izq = izq.multiplicar(factor());
+        const der = factor();
+        izq = (c) => a(c).multiplicar(der(c));
       } else {
         return izq;
       }
@@ -514,7 +523,8 @@ export function evaluar(texto, contexto = {}) {
     const base = unario();
     if (esOp(ver(), '^')) {
       k++;
-      return base.potencia(factor());
+      const exp = factor();
+      return (c) => base(c).potencia(exp(c));
     }
     return base;
   }
@@ -526,10 +536,13 @@ export function evaluar(texto, contexto = {}) {
       const sig = ver();
       let v;
       // Signo pegado a un número: forma parte del número (-2, |3, +5).
-      if (sig && sig.tipo === 'numero') { k++; v = Plecativo.desdeTexto(sig.valor); }
-      else v = unario();
-      if (t.valor === '-') return v.negar();
-      if (t.valor === '|') return v.plecar();
+      if (sig && sig.tipo === 'numero') {
+        k++;
+        const n = Plecativo.desdeTexto(sig.valor);
+        v = () => n;
+      } else v = unario();
+      if (t.valor === '-') return (c) => v(c).negar();
+      if (t.valor === '|') return (c) => v(c).plecar();
       return v;
     }
     return primario();
@@ -538,7 +551,11 @@ export function evaluar(texto, contexto = {}) {
   function primario() {
     const t = ver();
     if (!t) throw new ErrorPlecativo('La operación está incompleta.');
-    if (t.tipo === 'numero') { k++; return Plecativo.desdeTexto(t.valor); }
+    if (t.tipo === 'numero') {
+      k++;
+      const n = Plecativo.desdeTexto(t.valor);
+      return () => n;
+    }
     if (esOp(t, '(')) {
       k++;
       if (esOp(ver(), ')')) throw new ErrorPlecativo('Hay unos paréntesis vacíos.');
@@ -548,16 +565,24 @@ export function evaluar(texto, contexto = {}) {
     }
     if (t.tipo === 'id') {
       k++;
-      if (t.valor === 'π') return PI;
+      if (t.valor === 'π') return () => PI;
+      if (t.valor === 'x') {
+        return (c) => {
+          if (!c.x) throw new ErrorPlecativo('La x solo se usa en las ecuaciones.');
+          return c.x;
+        };
+      }
       if (t.valor === 'ans') {
-        if (!contexto.ans) throw new ErrorPlecativo('Todavía no hay un resultado anterior.');
-        return contexto.ans;
+        return (c) => {
+          if (!c.ans) throw new ErrorPlecativo('Todavía no hay un resultado anterior.');
+          return c.ans;
+        };
       }
       if (t.valor === '√') {
         esperar('(');
         const v = expresion();
         esperar(')');
-        return v.raiz(2);
+        return (c) => v(c).raiz(2);
       }
       // raiz(indice; radicando)
       esperar('(');
@@ -565,14 +590,14 @@ export function evaluar(texto, contexto = {}) {
       esperar(';');
       const radicando = expresion();
       esperar(')');
-      return radicando.raiz(indiceEntero(indice));
+      return (c) => radicando(c).raiz(indiceEntero(indice(c)));
     }
     throw new ErrorPlecativo(`No esperaba ${describe(t)} aquí.`);
   }
 
-  const resultado = expresion();
+  const raiz = expresion();
   if (k < tokens.length) throw new ErrorPlecativo(`No esperaba ${describe(tokens[k])} aquí.`);
-  return resultado;
+  return (contexto = {}) => raiz(contexto);
 }
 
 function indiceEntero(p) {

@@ -131,10 +131,10 @@ export function todoFuera() {
   nota(200, { desde: 600, dur: 0.22, tipo: 'sine', vol: 0.2 });
 }
 
-// "=": acorde en arpegio. Sube de tono con la racha (dopamina).
-export function igual(signoResultado, racha = 0) {
+// "=": acorde en arpegio, distinto según el signo del resultado.
+export function igual(signoResultado) {
   if (!listo()) return;
-  const base = semitono(523.25, Math.min(racha, 12));
+  const base = 523.25;
   const acordes = [
     [0, 4, 7, 12], // positivo: mayor
     [0, 3, 7, 10], // negativo: menor con séptima
@@ -171,11 +171,6 @@ export function logro() {
   if (!listo()) return;
   [0, 4, 7, 12, 16].forEach((n, i) => nota(semitono(784, n), { t: i * 0.07, dur: 0.25, tipo: 'triangle', vol: 0.2 }));
   [12, 16, 19].forEach((n) => nota(semitono(784, n), { t: 0.4, dur: 0.6, tipo: 'sine', vol: 0.1 }));
-}
-
-export function racha(n) {
-  if (!listo()) return;
-  [0, 7, 12, 19].forEach((s, i) => nota(semitono(659.25, s + Math.min(n, 15)), { t: 0.32 + i * 0.045, dur: 0.14, tipo: 'square', vol: 0.06 }));
 }
 
 export function pestana() {

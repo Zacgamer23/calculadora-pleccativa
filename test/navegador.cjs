@@ -132,6 +132,30 @@ async function probarMovil(navegador, url, dispositivo, capturas, errores) {
   await pagina.tap('.tab[data-tab="como"]');
   assert.equal(await pagina.isVisible('#como'), true);
   if (capturas) await pagina.screenshot({ path: path.join(capturas, `${dispositivo}-como.png`) });
+
+  // 10b) Ecuaciones: 3 + x = 1 tiene dos soluciones (−2 y |2)
+  await pagina.tap('.tab[data-tab="ecu"]');
+  assert.equal(await pagina.isVisible('#ecu'), true);
+  const ecu = async (...teclas) => { for (const k of teclas) await pagina.tap(`#ecu [data-k="${k}"]`); };
+  const soluciones = async () => (await pagina.textContent('#soluciones')).replace(/\s+/g, '');
+  await ecu('3', '+', 'x', '=', '1', 'resolver');
+  assert.equal(await soluciones(), 'x=−2x=|2');
+  assert.match(await pagina.textContent('#ecu-extra'), /2 soluciones/);
+  await ecu('ac', '|', '3', '+', 'x', '=', '1', 'resolver');
+  assert.equal(await soluciones(), 'x=+4');
+  assert.match(await pagina.textContent('#ecu-extra'), /Comprobado/);
+  await ecu('ac', 'x', 'pot2', '=', '-', '4', 'resolver');
+  assert.equal(await soluciones(), 'x=|2', 'x² = −4');
+  await ecu('ac', 'x', '+', '1', '=', 'x', 'resolver');
+  assert.match(await soluciones(), /Notienesolución/);
+  await ecu('ac', '2', '+', '3', 'resolver');
+  assert.match(await pagina.textContent('#ecu-extra'), /Falta el signo =/);
+  const ecuMedidas = await pagina.evaluate(() => ({
+    fondo: document.querySelector('#teclado-ecu').getBoundingClientRect().bottom,
+    tabs: document.querySelector('.pestanas').getBoundingClientRect().top,
+  }));
+  assert.ok(ecuMedidas.fondo <= ecuMedidas.tabs + 1, 'el teclado de ecuaciones cabe');
+  if (capturas) await pagina.screenshot({ path: path.join(capturas, `${dispositivo}-ecu.png`) });
   await pagina.tap('.tab[data-tab="calc"]');
   assert.equal(await pagina.isVisible('#calc'), true);
 

@@ -246,7 +246,7 @@ export class Editor {
         el = document.createElement('span');
         const v = nodo.t === 'ans' ? 'Ans' : nodo.v;
         el.textContent = VISIBLE[v] ?? v;
-        el.className = 'ex-c' + (nodo.t === 'ans' ? ' ex-ans' : '') + claseSigno(v);
+        el.className = 'ex-c' + (nodo.t === 'ans' ? ' ex-ans' : '') + claseSigno(v) + (v === 'x' ? ' ex-var' : v === '=' ? ' ex-igual' : '');
         el.dataset.ref = ref(i);
         el.dataset.despues = ref(i + 1);
       } else if (nodo.t === 'frac') {

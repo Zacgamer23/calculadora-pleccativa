@@ -12,7 +12,9 @@ con los casos de prueba de esa librería.
 ## Qué hace
 
 - Pensada para el **móvil**: teclas grandes, vibración (Android y iPhone con iOS 18+),
-  animaciones, partículas, rachas y logros. Se puede instalar en la pantalla de inicio.
+  sonido sintetizado y animaciones cortas. Se puede instalar en la pantalla de inicio.
+- **Ecuaciones** con una incógnita: `3 + x = 1` → `x = −2` y `x = |2`. Busca en los tres
+  signos de x (entre 10⁻⁶ y 10⁶) y comprueba de forma exacta las soluciones fraccionarias.
 - **Pantalla natural**: fracciones apiladas, exponentes elevados y raíces con su símbolo.
 - **Fracciones exactas** (`1/3 + 1/6 = 1/2`), con cambio a decimal (S⇔D).
 - **Modo científico**: xʸ (también con exponentes fraccionarios), x³, x⁻¹, ∛, ⁿ√, π y Ans.
@@ -52,6 +54,8 @@ las de fracciones, potencias fraccionarias y raíces se deducen de ellas.
 public/            sitio estático (sin dependencias ni compilación)
   plecativo.js     números plecativos (fracciones exactas) y evaluador
   editor.js        editor con pantalla natural (fracciones, potencias, raíces)
+  ecuaciones.js    solucionador de ecuaciones con x
+  sonido.js        sonidos con Web Audio
   app.js           interfaz, vibración y efectos
 test/              pruebas
 scripts/construir-worker.mjs  empaqueta public/ dentro de un Worker (dist/worker.js)
