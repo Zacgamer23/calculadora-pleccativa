@@ -1,0 +1,15 @@
+{
+  "name": "Calculadora plecativa",
+  "short_name": "Plecativa",
+  "description": "Calculadora de números plecativos, el tercer tipo de número.",
+  "lang": "es",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0d0b1f",
+  "theme_color": "#0d0b1f",
+  "icons": [
+    { "src": "/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}

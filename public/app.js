@@ -1,275 +1,632 @@
-import { evaluar, ErrorPleccativo, SIMBOLOS, NOMBRES, formatearMagnitud } from './pleccativo.js';
+import { evaluar, ErrorPlecativo, partesDecimales, POSITIVO, PLECATIVO } from './plecativo.js';
+import { Editor } from './editor.js';
 
 const $ = (id) => document.getElementById(id);
-const entrada = $('expresion');
-const salida = $('resultado');
-const caja_error = $('error');
-const lista_historial = $('historial');
-const historial_vacio = $('historial-vacio');
-const svg = $('recta');
+const el = {
+  expresion: $('expresion'),
+  caja: $('expresion-caja'),
+  resultado: $('resultado'),
+  extra: $('extra'),
+  pantalla: $('pantalla'),
+  aguja: $('aguja'),
+  racha: $('racha'),
+  cientifico: $('cientifico'),
+  btnModo: $('btn-modo'),
+  btnVibrar: $('btn-vibrar'),
+  historial: $('historial'),
+  historialVacio: $('historial-vacio'),
+  hoja: $('hoja-historial'),
+  hojaFondo: $('hoja-fondo'),
+  toasts: $('toasts'),
+  particulas: $('particulas'),
+  haptico: $('haptico'),
+};
 
-const CLAVE_HISTORIAL = 'pleccativa-historial';
-const MAX_HISTORIAL = 20;
-let ultimo = null; // último resultado confirmado con "="
-let historial = cargarHistorial();
+const COLORES = ['#2ee6a6', '#ff5d7a', '#b388ff'];
+const CLASE_SIGNO = ['s-pos', 's-neg', 's-plec'];
+const SIMBOLO_VISIBLE = ['+', '−', '|'];
 
 // ---------------------------------------------------------------------------
-// Edición de la expresión
+// Estado y almacenamiento
 
-function insertar(texto) {
-  const ini = entrada.selectionStart ?? entrada.value.length;
-  const fin = entrada.selectionEnd ?? entrada.value.length;
-  entrada.value = entrada.value.slice(0, ini) + texto + entrada.value.slice(fin);
-  const pos = ini + texto.length;
-  entrada.setSelectionRange(pos, pos);
-  actualizar();
+const guardado = {
+  leer(clave, defecto) {
+    try {
+      const v = JSON.parse(localStorage.getItem('plecativa-' + clave));
+      return v ?? defecto;
+    } catch {
+      return defecto;
+    }
+  },
+  escribir(clave, valor) {
+    try { localStorage.setItem('plecativa-' + clave, JSON.stringify(valor)); } catch { /* modo privado */ }
+  },
+};
+
+const editor = new Editor();
+const estado = {
+  ultimo: null, // último resultado (Plecativo)
+  recienCalculado: false, // se acaba de pulsar "=" y se muestra el resultado
+  decimal: false, // ver el resultado en decimal en vez de fracción
+  racha: 0,
+  vibracion: guardado.leer('vibracion', true),
+  cientifica: guardado.leer('cientifica', false),
+  logros: new Set(guardado.leer('logros', [])),
+  historial: [],
+};
+{
+  const h = guardado.leer('historial', []);
+  estado.historial = Array.isArray(h) ? h.filter((e) => Array.isArray(e?.arbol) && typeof e?.res === 'string') : [];
 }
 
-function borrarUno() {
-  const ini = entrada.selectionStart ?? entrada.value.length;
-  const fin = entrada.selectionEnd ?? entrada.value.length;
-  if (ini !== fin) {
-    entrada.value = entrada.value.slice(0, ini) + entrada.value.slice(fin);
-    entrada.setSelectionRange(ini, ini);
-  } else if (ini > 0) {
-    // Borra un carácter visible y los espacios que lo rodean
-    // (los botones de operador insertan " × " con espacios).
-    const v = entrada.value;
-    let corte = ini;
-    while (corte > 0 && v[corte - 1] === ' ') corte--;
-    if (corte > 0) corte--;
-    while (corte > 0 && v[corte - 1] === ' ') corte--;
-    entrada.value = v.slice(0, corte) + v.slice(ini);
-    entrada.setSelectionRange(corte, corte);
+// ---------------------------------------------------------------------------
+// Vibración (Android: navigator.vibrate; iPhone con iOS 18+: interruptor nativo)
+
+const esIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const PATRONES = {
+  tecla: 8,
+  fuerte: 14,
+  igual: [12, 40, 22],
+  plec: [18, 45, 18, 45, 40],
+  error: [45, 55, 45],
+};
+
+function vibrar(tipo) {
+  if (!estado.vibracion) return;
+  const patron = PATRONES[tipo] ?? 8;
+  if (typeof navigator.vibrate === 'function') {
+    try { navigator.vibrate(patron); } catch { /* sin permiso */ }
+  } else if (esIOS) {
+    el.haptico.click();
+    // Para patrones de varios toques, otro toque un poco después.
+    if (Array.isArray(patron) && patron.length > 2) setTimeout(() => el.haptico.click(), 90);
   }
-  actualizar();
-}
-
-function borrarTodo() {
-  entrada.value = '';
-  actualizar();
 }
 
 // ---------------------------------------------------------------------------
-// Cálculo
+// Dibujar resultado
 
-function mostrarError(err) {
-  caja_error.textContent = err.message;
-  caja_error.hidden = false;
+function texto(etiqueta, clase, contenido) {
+  const n = document.createElement(etiqueta);
+  if (clase) n.className = clase;
+  if (contenido !== undefined) n.textContent = contenido;
+  return n;
 }
 
-function ocultarError() {
-  caja_error.hidden = true;
-  caja_error.textContent = '';
+const conComa = (s) => s.replace('.', ',');
+
+// Nodos DOM para un número plecativo (fracción apilada o decimal).
+function nodosNumero(p, { decimal = false } = {}) {
+  const partes = [];
+  if (p.esCero()) return [texto('span', '', '0')];
+  const m = p.magnitud;
+  let aproximado = !m.exacta;
+  let cuerpo;
+  if (m.exacta && m.d === 1n && m.n.toString().length <= 15) {
+    cuerpo = [texto('span', '', m.n.toString())];
+  } else if (m.exacta && m.d !== 1n && !decimal && m.n.toString().length + m.d.toString().length <= 24) {
+    const f = texto('span', 'ex-frac');
+    f.append(texto('span', 'ex-num', m.n.toString()), texto('span', 'ex-den', m.d.toString()));
+    cuerpo = [f];
+  } else {
+    const { mantisa, exponente } = partesDecimales(m);
+    // Un decimal exacto que cabe entero no es aproximado (p. ej. 3/4 = 0,75).
+    if (m.exacta && (exponente !== 0 || !decimalExacto(m, mantisa))) aproximado = true;
+    cuerpo = [texto('span', '', conComa(mantisa))];
+    if (exponente) {
+      const e = texto('span', '', '×10');
+      e.append(texto('sup', '', String(exponente).replace('-', '−')));
+      cuerpo.push(e);
+    }
+  }
+  if (aproximado) partes.push(texto('span', 'r-aprox', '≈'));
+  partes.push(texto('span', 'r-signo ' + CLASE_SIGNO[p.signo], SIMBOLO_VISIBLE[p.signo]));
+  partes.push(...cuerpo);
+  return partes;
 }
 
-// Vista previa mientras se escribe: no se muestra el error hasta pulsar "=".
+// ¿La fracción m se escribe exactamente como "mantisa"?
+function decimalExacto(m, mantisa) {
+  const [ent, dec = ''] = mantisa.split('.');
+  const n = BigInt(ent + dec);
+  const d = 10n ** BigInt(dec.length);
+  return n * m.d === m.n * d;
+}
+
+function esFraccion(p) {
+  return p && p.magnitud.exacta && p.magnitud.d !== 1n;
+}
+
+function pintarResultado(p, { previa = false, animar = false } = {}) {
+  el.resultado.classList.toggle('previa', previa);
+  el.resultado.replaceChildren(...(p ? nodosNumero(p, { decimal: estado.decimal && !previa }) : []));
+  if (!p && !previa) el.resultado.textContent = '0';
+  if (animar) {
+    el.resultado.classList.remove('pop');
+    void el.resultado.offsetWidth;
+    el.resultado.classList.add('pop');
+  }
+}
+
+function pintarExpresion() {
+  el.pantalla.classList.toggle('calculado', estado.recienCalculado);
+  editor.dibujar(el.expresion, { conCursor: !estado.recienCalculado });
+  const cursor = el.expresion.querySelector('.ex-cursor');
+  if (cursor) cursor.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  else el.caja.scrollLeft = el.caja.scrollWidth;
+}
+
+// Vista previa mientras se escribe (sin mostrar errores).
 function actualizar() {
-  ocultarError();
-  const texto = entrada.value.trim();
-  if (!texto) {
-    salida.textContent = '0';
-    salida.classList.remove('previa');
-    dibujarRecta(null);
+  pintarExpresion();
+  if (estado.recienCalculado) return;
+  el.pantalla.classList.remove('error');
+  el.extra.replaceChildren();
+  if (editor.estaVacio()) {
+    pintarResultado(null);
     return;
   }
   try {
-    const r = evaluar(texto);
-    salida.textContent = r.toString();
-    salida.classList.add('previa');
-    dibujarRecta(r);
+    const r = evaluar(editor.aTexto(), { ans: estado.ultimo });
+    pintarResultado(r, { previa: true });
   } catch {
-    salida.classList.add('previa');
+    pintarResultado(null, { previa: true });
   }
 }
 
-function calcular() {
-  const texto = entrada.value.trim();
-  if (!texto) return;
-  try {
-    const r = evaluar(texto);
-    ultimo = r;
-    salida.textContent = r.toString();
-    salida.classList.remove('previa');
-    ocultarError();
-    dibujarRecta(r);
-    anotarHistorial(texto, r.toString());
-  } catch (err) {
-    if (!(err instanceof ErrorPleccativo)) throw err;
-    mostrarError(err);
-    if (Number.isInteger(err.posicion)) {
-      entrada.focus();
-      entrada.setSelectionRange(err.posicion, Math.min(err.posicion + 1, entrada.value.length));
+// ---------------------------------------------------------------------------
+// Efectos
+
+let anguloAguja = 0;
+function moverAguja(p) {
+  if (!p || p.esCero()) {
+    el.aguja.style.opacity = '0.25';
+    el.aguja.style.transform = `rotate(${anguloAguja}deg) scale(0.4)`;
+    el.aguja.style.color = 'var(--texto)';
+    return;
+  }
+  // + a 0°, − a 120°, | a 240° (en pantalla, hacia arriba es ángulo negativo).
+  const objetivo = -120 * p.signo;
+  let delta = (((objetivo - anguloAguja) % 360) + 540) % 360 - 180;
+  anguloAguja += delta;
+  el.aguja.style.opacity = '1';
+  el.aguja.style.transform = `rotate(${anguloAguja}deg)`;
+  el.aguja.style.color = COLORES[p.signo];
+}
+
+function colorFondo(p) {
+  document.documentElement.style.setProperty('--brillo', p && !p.esCero() ? COLORES[p.signo] : '#b388ff');
+}
+
+function explotar(origen, colores, cantidad) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const caja = origen.getBoundingClientRect();
+  const x0 = caja.right - Math.min(caja.width, 120) / 2;
+  const y0 = caja.top + caja.height / 2;
+  for (let i = 0; i < cantidad; i++) {
+    const p = document.createElement('span');
+    p.className = 'particula';
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 170;
+    const tam = 5 + Math.random() * 8;
+    p.style.cssText = `left:${x0}px;top:${y0}px;--x:${Math.cos(ang) * dist}px;--y:${Math.sin(ang) * dist + 40}px;` +
+      `--t:${tam}px;--r:${Math.random() < 0.5 ? '50%' : '3px'};--c:${colores[i % colores.length]};` +
+      `--d:${600 + Math.random() * 600}ms;--g:${Math.random() * 720 - 360}deg`;
+    el.particulas.append(p);
+    p.addEventListener('animationend', () => p.remove());
+  }
+}
+
+const FRASES_PLEC = ['¡PLECATIVO!', '|NCREÍBLE', '¡BARRA!', '|ÉPICO|', '¡TERCER TIPO!'];
+function letrero(textoLetrero) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const caja = el.pantalla.getBoundingClientRect();
+  const l = texto('div', 'letrero', textoLetrero);
+  l.style.left = caja.left + caja.width / 2 + 'px';
+  l.style.top = caja.top + caja.height / 2 + 'px';
+  el.particulas.append(l);
+  l.addEventListener('animationend', () => l.remove());
+}
+
+// Los avisos salen de uno en uno.
+let colaAvisos = Promise.resolve();
+function toast(emoji, titulo, detalle) {
+  colaAvisos = colaAvisos.then(() => new Promise((listo) => {
+    mostrarAviso(emoji, titulo, detalle);
+    setTimeout(listo, 2300);
+  }));
+}
+
+function mostrarAviso(emoji, titulo, detalle) {
+  const t = texto('div', 'toast');
+  const cuerpo = texto('div');
+  cuerpo.append(texto('span', '', titulo));
+  if (detalle) cuerpo.append(texto('small', '', detalle));
+  t.append(texto('span', 'emoji', emoji), cuerpo);
+  el.toasts.append(t);
+  setTimeout(() => t.remove(), 2700);
+}
+
+const LOGROS = {
+  plec: ['✨', '¡Tu primer plecativo!', 'Has descubierto el tercer tipo de número'],
+  menosmenos: ['🤯', 'Negativo × negativo', '…¡da plecativo!'],
+  anulados: ['💥', '¡Se anularon!', 'Cada número tiene dos opuestos'],
+  raiz: ['🌱', 'Raíz imposible… o no', 'Aquí los negativos sí tienen raíz'],
+  fraccion: ['🍕', 'Fraccionario', 'Los resultados salen exactos'],
+  racha: ['🔥', '¡Racha de 10!', 'Eres una máquina plecativa'],
+};
+
+function logro(id) {
+  if (estado.logros.has(id)) return;
+  estado.logros.add(id);
+  guardado.escribir('logros', [...estado.logros]);
+  const [emoji, titulo, detalle] = LOGROS[id];
+  setTimeout(() => toast(emoji, titulo, detalle), 350);
+}
+
+function comprobarLogros(textoExpr, r) {
+  if (r.signo === PLECATIVO && !r.esCero()) logro('plec');
+  if (r.signo === PLECATIVO && /-[^|+]*×\s*\(?-/.test(textoExpr)) logro('menosmenos');
+  if (r.esCero() && /\d/.test(textoExpr) && /[|]/.test(textoExpr) && /[+\-|]\s*\(?\s*[+\-|]?\d/.test(textoExpr)) logro('anulados');
+  if (/√|raiz/.test(textoExpr) && r.signo !== POSITIVO) logro('raiz');
+  if (esFraccion(r)) logro('fraccion');
+  if (estado.racha >= 10) logro('racha');
+}
+
+function pintarRacha(subir) {
+  el.racha.hidden = estado.racha < 2;
+  if (estado.racha >= 2) {
+    el.racha.textContent = `🔥 ×${estado.racha}`;
+    if (subir) {
+      el.racha.classList.remove('pop');
+      void el.racha.offsetWidth;
+      el.racha.classList.add('pop');
     }
   }
+}
+
+// ---------------------------------------------------------------------------
+// Calcular
+
+function calcular() {
+  if (estado.recienCalculado || editor.estaVacio()) return;
+  const textoExpr = editor.aTexto();
+  let r;
+  try {
+    r = evaluar(textoExpr, { ans: estado.ultimo });
+  } catch (err) {
+    if (!(err instanceof ErrorPlecativo)) throw err;
+    mostrarError(err.message);
+    return;
+  }
+  const anterior = estado.ultimo;
+  estado.ultimo = r;
+  estado.recienCalculado = true;
+  estado.decimal = false;
+  estado.racha += 1;
+
+  pintarExpresion();
+  pintarResultado(r, { animar: true });
+  el.pantalla.classList.remove('error');
+  mostrarOtrasRaices();
+  moverAguja(r);
+  colorFondo(r);
+  pintarRacha(true);
+
+  const plec = r.signo === PLECATIVO && !r.esCero();
+  explotar(el.resultado, plec ? [COLORES[2], '#fff', '#8b5cff', '#e2d4ff'] : [r.esCero() ? '#ffffff' : COLORES[r.signo], '#ffffff'], plec ? 34 : 16);
+  if (plec) letrero(FRASES_PLEC[Math.floor(Math.random() * FRASES_PLEC.length)]);
+  vibrar(plec ? 'plec' : 'igual');
+
+  anotarHistorial(anterior, r);
+  comprobarLogros(textoExpr, r);
+}
+
+function mostrarError(mensaje) {
+  estado.racha = 0;
+  pintarRacha(false);
+  el.extra.replaceChildren(texto('span', 'error-txt', mensaje));
+  el.pantalla.classList.remove('temblar');
+  void el.pantalla.offsetWidth;
+  el.pantalla.classList.add('temblar', 'error');
+  vibrar('error');
+}
+
+// Si la operación es una raíz con índice múltiplo de 3, hay tres soluciones.
+function mostrarOtrasRaices() {
+  el.extra.replaceChildren();
+  const raiz = editor.raiz;
+  if (raiz.length !== 1 || raiz[0].t !== 'raiz' || raiz[0].i === null) return;
+  try {
+    const indiceTxt = editor.aTexto(raiz[0].i);
+    const k = Number(evaluar(indiceTxt).toString().replace('+', ''));
+    if (!Number.isInteger(k) || k % 3 !== 0) return;
+    const todas = evaluar(editor.aTexto(raiz[0].b), { ans: estado.ultimo }).raices(k);
+    if (todas.length < 2) return;
+    const linea = texto('span', 'otras', 'También valen: ');
+    todas.slice(1).forEach((p, i) => {
+      if (i) linea.append(' y ');
+      const b = texto('b', CLASE_SIGNO[p.signo]);
+      b.append(...nodosNumero(p));
+      linea.append(b);
+    });
+    el.extra.append(linea);
+  } catch { /* nada que mostrar */ }
 }
 
 // ---------------------------------------------------------------------------
 // Historial
 
-function cargarHistorial() {
-  try {
-    const datos = JSON.parse(localStorage.getItem(CLAVE_HISTORIAL) || '[]');
-    return Array.isArray(datos) ? datos.filter((d) => typeof d?.e === 'string' && typeof d?.r === 'string') : [];
-  } catch {
-    return [];
-  }
-}
+const MAX_HISTORIAL = 30;
 
-function guardarHistorial() {
-  try {
-    localStorage.setItem(CLAVE_HISTORIAL, JSON.stringify(historial));
-  } catch {
-    // Sin almacenamiento disponible (modo privado): el historial solo dura la visita.
-  }
-}
-
-function anotarHistorial(expresion, resultado) {
-  if (historial[0]?.e === expresion) return;
-  historial.unshift({ e: expresion, r: resultado });
-  historial = historial.slice(0, MAX_HISTORIAL);
-  guardarHistorial();
-  pintarHistorial();
+function anotarHistorial(ansAnterior, r) {
+  const arbol = ansAnterior ? editor.fijarAns(ansAnterior.aExpresion()) : editor.exportar();
+  estado.historial.unshift({ arbol, res: r.toString(), signo: r.signo, exacto: r.exacto });
+  estado.historial = estado.historial.slice(0, MAX_HISTORIAL);
+  guardado.escribir('historial', estado.historial);
 }
 
 function pintarHistorial() {
-  lista_historial.replaceChildren(
-    ...historial.map(({ e, r }) => {
-      const li = document.createElement('li');
-      const boton = document.createElement('button');
-      boton.className = 'fila-historial';
-      boton.title = 'Usar esta operación';
-      const exp = document.createElement('span');
-      exp.className = 'h-exp';
-      exp.textContent = e;
-      const res = document.createElement('span');
-      res.className = 'h-res';
-      res.textContent = '= ' + r;
-      boton.append(exp, res);
-      boton.addEventListener('click', () => {
-        entrada.value = e;
-        actualizar();
-        entrada.focus();
-      });
-      li.append(boton);
-      return li;
-    }),
-  );
-  historial_vacio.hidden = historial.length > 0;
-  $('limpiar-historial').hidden = historial.length === 0;
-}
-
-// ---------------------------------------------------------------------------
-// Recta de tres direcciones (SVG)
-
-const NS = 'http://www.w3.org/2000/svg';
-const CX = 160, CY = 150, R = 120;
-const ANGULOS = [0, 120, 240];
-const CLASES = ['c-pos', 'c-neg', 'c-plec'];
-
-function el(nombre, attrs = {}, texto) {
-  const n = document.createElementNS(NS, nombre);
-  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
-  if (texto !== undefined) n.textContent = texto;
-  return n;
-}
-
-function punto(angulo, distancia) {
-  const rad = (angulo * Math.PI) / 180;
-  return [CX + distancia * Math.cos(rad), CY - distancia * Math.sin(rad)];
-}
-
-// Escala "bonita" (5, 10, 20, 50, 100…) que contiene la magnitud.
-function escala(m) {
-  if (!(m > 5)) return 5;
-  const p = 10 ** Math.floor(Math.log10(m));
-  for (const f of [1, 2, 5, 10]) if (f * p >= m) return f * p;
-  return 10 * p;
-}
-
-function dibujarRecta(valor) {
-  const max = escala(valor ? valor.magnitud : 0);
-  const paso = max / 5;
-  const hijos = [];
-
-  ANGULOS.forEach((ang, s) => {
-    const [x2, y2] = punto(ang, R + 12);
-    hijos.push(el('line', { x1: CX, y1: CY, x2, y2, class: `eje ${CLASES[s]}` }));
-    for (let i = 1; i <= 5; i++) {
-      const [tx, ty] = punto(ang, (R * i) / 5);
-      hijos.push(el('circle', { cx: tx, cy: ty, r: 2.2, class: `marca ${CLASES[s]}` }));
-      if (i === 5) {
-        // Etiqueta desplazada en perpendicular al eje, a su derecha.
-        const perp = ((ang - 90) * Math.PI) / 180;
-        hijos.push(el('text', {
-          x: tx + 15 * Math.cos(perp),
-          y: ty - 15 * Math.sin(perp) + 4,
-          class: `etiqueta ${CLASES[s]}`, 'text-anchor': 'middle',
-        }, SIMBOLOS[s] + formatearMagnitud(paso * i)));
-      }
+  const temporal = new Editor();
+  el.historial.replaceChildren(...estado.historial.map((entrada) => {
+    const li = document.createElement('li');
+    const b = texto('button', 'fila-historial');
+    const exp = texto('span', 'h-exp');
+    try {
+      temporal.importar(entrada.arbol);
+      temporal.dibujar(exp, { conCursor: false });
+    } catch {
+      exp.textContent = '?';
     }
-    const [fx, fy] = punto(ang, R + 26);
-    hijos.push(el('text', { x: fx, y: fy + 6, class: `simbolo ${CLASES[s]}`, 'text-anchor': 'middle' },
-      SIMBOLOS[s] === '-' ? '−' : SIMBOLOS[s]));
-  });
-  hijos.push(el('circle', { cx: CX, cy: CY, r: 4, class: 'origen' }));
-  hijos.push(el('text', { x: CX - 12, y: CY + 5, class: 'etiqueta', 'text-anchor': 'end' }, '0'));
+    const res = texto('span', 'h-res ' + (CLASE_SIGNO[entrada.signo] ?? ''));
+    res.textContent = '= ' + (entrada.exacto === false ? '≈ ' : '') + conComa(entrada.res).replace('-', '−');
+    b.append(exp, res);
+    b.addEventListener('click', () => {
+      try {
+        editor.importar(entrada.arbol);
+      } catch {
+        return;
+      }
+      estado.recienCalculado = false;
+      cerrarHistorial();
+      vibrar('tecla');
+      actualizar();
+    });
+    li.append(b);
+    return li;
+  }));
+  el.historialVacio.hidden = estado.historial.length > 0;
+  $('limpiar-historial').hidden = estado.historial.length === 0;
+}
 
-  if (valor) {
-    const dist = Math.min(R, (R * valor.magnitud) / max);
-    const [px, py] = punto(ANGULOS[valor.signo], dist);
-    const clase = valor.esCero() ? 'neutro' : CLASES[valor.signo];
-    hijos.push(el('circle', { cx: px, cy: py, r: 8, class: `punto ${clase}` }));
-    const titulo = el('title', {}, valor.esCero() ? 'cero' : `${valor} (${NOMBRES[valor.signo]})`);
-    hijos[hijos.length - 1].append(titulo);
-    svg.setAttribute('aria-label', `Recta de tres direcciones. Resultado: ${valor.esCero() ? 'cero' : `${valor}, ${NOMBRES[valor.signo]}`}`);
-  }
-  svg.replaceChildren(...hijos);
+function abrirHistorial() {
+  pintarHistorial();
+  el.hoja.hidden = false;
+  el.hojaFondo.hidden = false;
+}
+
+function cerrarHistorial() {
+  el.hoja.hidden = true;
+  el.hojaFondo.hidden = true;
 }
 
 // ---------------------------------------------------------------------------
-// Eventos
+// Teclas
 
-$('teclado').addEventListener('click', (ev) => {
-  const b = ev.target.closest('button');
-  if (!b) return;
-  const accion = b.dataset.accion;
-  if (b.dataset.texto !== undefined) insertar(b.dataset.texto);
-  else if (accion === 'borrar') borrarUno();
-  else if (accion === 'borrar-todo') borrarTodo();
-  else if (accion === 'igual') calcular();
-  else if (accion === 'ans' && ultimo) insertar(`(${ultimo.toString()})`);
-  // En móvil no se abre el teclado del sistema (inputmode="none").
-  entrada.focus({ preventScroll: true });
+// Al empezar a escribir tras "=": un número empieza de cero; una operación sigue con Ans.
+function empezarNuevo() {
+  if (estado.recienCalculado) {
+    editor.limpiar();
+    estado.recienCalculado = false;
+  }
+}
+function seguirConAns() {
+  if (estado.recienCalculado) {
+    editor.limpiar();
+    editor.ans();
+    estado.recienCalculado = false;
+  }
+}
+
+function pulsar(k) {
+  switch (k) {
+    case '=': calcular(); return;
+    case 'ac':
+      editor.limpiar();
+      estado.recienCalculado = false;
+      break;
+    case 'borrar':
+      if (estado.recienCalculado) estado.recienCalculado = false;
+      else editor.borrar();
+      break;
+    case 'izq': estado.recienCalculado = false; editor.izquierda(); break;
+    case 'der': estado.recienCalculado = false; editor.derecha(); break;
+    case 'sd':
+      if (estado.recienCalculado && esFraccion(estado.ultimo)) {
+        estado.decimal = !estado.decimal;
+        pintarResultado(estado.ultimo, { animar: true });
+      }
+      return;
+    case '+': case '-': case '|': case '×': case '÷':
+      seguirConAns();
+      editor.caracter(k);
+      break;
+    case 'pot2': seguirConAns(); editor.potencia('2'); break;
+    case 'pot3': seguirConAns(); editor.potencia('3'); break;
+    case 'inv': seguirConAns(); editor.potencia('-1'); break;
+    case 'potn': seguirConAns(); editor.potencia(); break;
+    case 'raiz2': empezarNuevo(); editor.raizN(null); break;
+    case 'raiz3': empezarNuevo(); editor.raizN('3'); break;
+    case 'raizn': empezarNuevo(); editor.raizN(''); break;
+    case 'frac': empezarNuevo(); editor.fraccion(); break;
+    case 'pi': empezarNuevo(); editor.caracter('π'); break;
+    case 'ans':
+      if (!estado.ultimo) return;
+      empezarNuevo();
+      editor.ans();
+      break;
+    case ')':
+      estado.recienCalculado = false;
+      editor.caracter(')');
+      break;
+    default:
+      if (/^[0-9.(]$/.test(k)) {
+        empezarNuevo();
+        editor.caracter(k);
+      } else return;
+  }
+  actualizar();
+}
+
+function ripple(boton, ev) {
+  const caja = boton.getBoundingClientRect();
+  const o = texto('span', 'onda');
+  o.style.left = (ev.clientX ?? caja.left + caja.width / 2) - caja.left + 'px';
+  o.style.top = (ev.clientY ?? caja.top + caja.height / 2) - caja.top + 'px';
+  boton.append(o);
+  o.addEventListener('animationend', () => o.remove());
+}
+
+for (const teclado of document.querySelectorAll('.teclado')) {
+  teclado.addEventListener('pointerdown', (ev) => {
+    const b = ev.target.closest('.tecla');
+    if (!b) return;
+    b.classList.add('pulsada');
+    ripple(b, ev);
+  });
+  const soltar = (ev) => ev.target.closest?.('.tecla')?.classList.remove('pulsada');
+  for (const tipo of ['pointerup', 'pointercancel', 'pointerout']) teclado.addEventListener(tipo, soltar);
+  teclado.addEventListener('click', (ev) => {
+    const b = ev.target.closest('.tecla');
+    if (!b) return;
+    const k = b.dataset.k;
+    if (k !== '=') vibrar(k === 'ac' || k === 'borrar' ? 'fuerte' : 'tecla');
+    pulsar(k);
+  });
+  teclado.addEventListener('contextmenu', (ev) => ev.preventDefault());
+}
+
+// Flechas de la pantalla
+for (const f of document.querySelectorAll('.flecha')) {
+  f.addEventListener('pointerdown', () => f.classList.add('pulsada'));
+  for (const tipo of ['pointerup', 'pointercancel', 'pointerout']) f.addEventListener(tipo, () => f.classList.remove('pulsada'));
+  f.addEventListener('click', (ev) => {
+    ev.stopPropagation();
+    vibrar('tecla');
+    pulsar(f.dataset.k);
+  });
+}
+
+// Tocar la operación coloca el cursor.
+el.caja.addEventListener('click', (ev) => {
+  if (estado.recienCalculado) estado.recienCalculado = false;
+  if (!editor.tocar(ev.target, ev.clientX)) editor.alFinal();
+  vibrar('tecla');
+  actualizar();
 });
 
-entrada.addEventListener('input', actualizar);
-entrada.addEventListener('keydown', (ev) => {
-  if (ev.key === 'Enter' || ev.key === '=') {
-    ev.preventDefault();
-    calcular();
-  } else if (ev.key === 'Escape') {
-    borrarTodo();
+// Tocar el resultado cambia entre fracción y decimal.
+el.resultado.addEventListener('click', () => {
+  if (estado.recienCalculado && esFraccion(estado.ultimo)) {
+    vibrar('tecla');
+    pulsar('sd');
   }
 });
 
-$('ejemplos').addEventListener('click', (ev) => {
-  const b = ev.target.closest('button.ejemplo');
-  if (!b) return;
-  entrada.value = b.textContent;
-  calcular();
-  document.querySelector('.calculadora').scrollIntoView({ behavior: 'smooth', block: 'start' });
+// Teclado físico (ordenador)
+document.addEventListener('keydown', (ev) => {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
+  if ($('calc').hidden || !el.hoja.hidden) {
+    if (ev.key === 'Escape') cerrarHistorial();
+    return;
+  }
+  const mapa = {
+    Enter: '=', '=': '=', Backspace: 'borrar', Escape: 'ac', Delete: 'ac',
+    ArrowLeft: 'izq', ArrowRight: 'der', '*': '×', x: '×', '/': '÷', ':': '÷',
+    ',': '.', '^': 'potn', '|': '|', '+': '+', '-': '-', p: 'pi', r: 'raiz2', f: 'frac',
+  };
+  const k = mapa[ev.key] ?? (/^[0-9.()]$/.test(ev.key) ? ev.key : null);
+  if (!k) return;
+  ev.preventDefault();
+  const boton = document.querySelector(`.tecla[data-k="${CSS.escape(k)}"]`);
+  if (boton) {
+    boton.classList.add('pulsada');
+    setTimeout(() => boton.classList.remove('pulsada'), 110);
+  }
+  pulsar(k);
 });
 
+// ---------------------------------------------------------------------------
+// Ajustes, historial y pestañas
+
+function aplicarModo() {
+  el.cientifico.hidden = !estado.cientifica;
+  $('calc').classList.toggle('modo-cientifico', estado.cientifica);
+  el.btnModo.setAttribute('aria-pressed', String(estado.cientifica));
+}
+el.btnModo.addEventListener('click', () => {
+  estado.cientifica = !estado.cientifica;
+  guardado.escribir('cientifica', estado.cientifica);
+  aplicarModo();
+  vibrar('fuerte');
+});
+
+function aplicarVibracion() {
+  el.btnVibrar.setAttribute('aria-pressed', String(estado.vibracion));
+  el.btnVibrar.setAttribute('aria-label', estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
+}
+el.btnVibrar.addEventListener('click', () => {
+  estado.vibracion = !estado.vibracion;
+  guardado.escribir('vibracion', estado.vibracion);
+  aplicarVibracion();
+  vibrar('igual');
+  toast(estado.vibracion ? '📳' : '🔕', estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
+});
+
+$('btn-historial').addEventListener('click', () => { vibrar('tecla'); abrirHistorial(); });
+el.hojaFondo.addEventListener('click', cerrarHistorial);
 $('limpiar-historial').addEventListener('click', () => {
-  historial = [];
-  guardarHistorial();
+  estado.historial = [];
+  guardado.escribir('historial', []);
+  vibrar('fuerte');
   pintarHistorial();
 });
 
-// En escritorio se puede escribir directamente; en pantallas táctiles se usa el teclado propio.
-if (window.matchMedia('(pointer: fine)').matches) entrada.removeAttribute('inputmode');
+const PESTANAS = ['calc', 'que', 'como'];
+function irA(id, { animar = true } = {}) {
+  if (!PESTANAS.includes(id)) id = 'calc';
+  for (const p of PESTANAS) {
+    const seccion = $(p);
+    const activa = p === id;
+    seccion.hidden = !activa;
+    seccion.classList.toggle('activa', activa);
+    if (activa && animar) {
+      seccion.classList.remove('entrar');
+      void seccion.offsetWidth;
+      seccion.classList.add('entrar');
+    }
+  }
+  for (const tab of document.querySelectorAll('.tab')) {
+    const activa = tab.dataset.tab === id;
+    tab.classList.toggle('activa', activa);
+    if (activa) tab.setAttribute('aria-current', 'page');
+    else tab.removeAttribute('aria-current');
+  }
+  history.replaceState(null, '', id === 'calc' ? location.pathname : '#' + id);
+}
+for (const tab of document.querySelectorAll('.tab')) {
+  tab.addEventListener('click', () => {
+    vibrar('tecla');
+    irA(tab.dataset.tab);
+    if (tab.dataset.tab !== 'calc') $(tab.dataset.tab).scrollTop = 0;
+  });
+}
 
-pintarHistorial();
-dibujarRecta(null);
-entrada.focus({ preventScroll: true });
+// ---------------------------------------------------------------------------
+// Inicio
+
+aplicarModo();
+aplicarVibracion();
+irA(location.hash.slice(1), { animar: false });
+moverAguja(null);
+actualizar();

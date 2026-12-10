@@ -1,20 +1,162 @@
-// Prueba de la interfaz en Chromium con Playwright.
-// Uso: node test/navegador.cjs [carpeta-capturas]   (sirve ./public en un puerto local)
-//      URL_BASE=https://... node test/navegador.cjs   (prueba el sitio publicado)
-const { chromium } = require('playwright');
+// Prueba de la interfaz en Chromium con Playwright, simulando móviles.
+// Uso: node test/navegador.cjs [carpeta-capturas]        (sirve ./public en local)
+//      URL_BASE=https://... node test/navegador.cjs        (prueba el sitio publicado)
+const { chromium, devices } = require('playwright');
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
 const assert = require('node:assert/strict');
 
 const RAIZ = path.join(__dirname, '..', 'public');
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 const servidor = http.createServer((req, res) => {
-  const ruta = path.join(RAIZ, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+  const ruta = path.join(RAIZ, decodeURIComponent(req.url.split('?')[0].split('#')[0]).replace(/\/$/, '/index.html'));
   if (!ruta.startsWith(RAIZ) || !fs.existsSync(ruta)) { res.writeHead(404); return res.end(); }
   res.writeHead(200, { 'content-type': TIPOS[path.extname(ruta)] ?? 'application/octet-stream' });
   fs.createReadStream(ruta).pipe(res);
 });
+
+async function probarMovil(navegador, url, dispositivo, capturas, errores) {
+  const contexto = await navegador.newContext({ ...devices[dispositivo] });
+  const pagina = await contexto.newPage();
+  pagina.on('console', (m) => m.type() === 'error' && errores.push(`[${dispositivo}] ${m.text()}`));
+  pagina.on('pageerror', (e) => errores.push(`[${dispositivo}] ${e.message}`));
+  // Registrar las vibraciones pedidas (navigator.vibrate) para comprobarlas.
+  await pagina.addInitScript(() => {
+    window.__vibraciones = [];
+    if ('vibrate' in navigator) navigator.vibrate = (p) => { window.__vibraciones.push(p); return true; };
+  });
+  await pagina.goto(url);
+
+  const resultado = async () => (await pagina.textContent('#resultado')).replace(/\s+/g, '');
+  const extra = async () => (await pagina.textContent('#extra')).trim();
+  const tocar = async (...teclas) => {
+    for (const k of teclas) await pagina.tap(`[data-k="${k}"]`);
+  };
+  const igual = async () => { await tocar('='); await pagina.waitForTimeout(30); };
+
+  // 1) |3 + 4 = +1 (ejemplo viral)
+  await tocar('|', '3', '+', '4');
+  assert.equal(await resultado(), '+1', 'vista previa');
+  await igual();
+  assert.equal(await resultado(), '+1');
+  assert.ok(await pagina.$('#resultado.pop'), 'animación del resultado');
+
+  // 2) Seguir con Ans: × −2 = −2
+  await tocar('×', '-', '2');
+  assert.match(await pagina.textContent('#expresion'), /Ans×−2/);
+  await igual();
+  assert.equal(await resultado(), '−2');
+
+  // 3) − × − = plecativo, con letrero y partículas
+  await tocar('ac', '-', '2', '×', '-', '3');
+  await igual();
+  assert.equal(await resultado(), '|6');
+  assert.ok(await pagina.$('.letrero'), 'letrero de plecativo');
+  assert.ok((await pagina.$$('.particula')).length > 10, 'partículas');
+
+  // 4) Fracciones exactas y cambio a decimal
+  await tocar('ac', '1', 'frac', '3', 'der', '+', '1', 'frac', '6');
+  await igual();
+  assert.equal(await resultado(), '+12', 'una fracción 1/2 se muestra apilada (1 encima de 2)');
+  assert.ok(await pagina.$('#resultado .ex-frac'));
+  await pagina.tap('#resultado');
+  assert.equal(await resultado(), '+0,5');
+
+  // 5) Potencias y raíces
+  await tocar('ac', '-', '2', 'pot2');
+  await igual();
+  assert.equal(await resultado(), '|4');
+  assert.ok(await pagina.$('#expresion .ex-pot'), 'el exponente se ve elevado');
+  await tocar('ac', 'raiz2', '-', '4');
+  await igual();
+  assert.equal(await resultado(), '|2');
+  assert.ok(await pagina.$('#expresion .ex-radicando'), 'la raíz se dibuja con su barra');
+
+  // 6) Modo científico: raíz cúbica con sus tres soluciones, xʸ con fracción
+  await pagina.tap('#btn-modo');
+  assert.equal(await pagina.isVisible('#cientifico'), true);
+  await tocar('ac', 'raiz3', '8');
+  await igual();
+  assert.equal(await resultado(), '+2');
+  assert.match(await extra(), /También valen: −2 y \|2/);
+  await tocar('ac', '8', 'potn', '2', 'frac', '3');
+  await igual();
+  assert.equal(await resultado(), '+4');
+  await tocar('ac', 'pi');
+  await igual();
+  assert.match(await resultado(), /^≈\+3,14159265359$/);
+
+  // 7) Errores: tiembla, explica y no rompe nada
+  await tocar('ac', '5', '÷', '0');
+  await igual();
+  assert.match(await extra(), /dividir entre 0/);
+  assert.ok(await pagina.$('.pantalla.error'));
+  await tocar('ac', 'raiz3', '-', '8');
+  await igual();
+  assert.match(await extra(), /no existe/);
+
+  // 8) Cursor: tocar la operación y borrar
+  await tocar('ac', '1', '2', '3');
+  await pagina.tap('#expresion .ex-c >> nth=0', { position: { x: 1, y: 5 } });
+  await tocar('9');
+  assert.match(await pagina.textContent('#expresion'), /^9123$/);
+  await tocar('borrar');
+  assert.match(await pagina.textContent('#expresion'), /^123$/);
+
+  // 9) Historial: se abre, se recupera una operación
+  await pagina.tap('#btn-historial');
+  assert.equal(await pagina.isVisible('#hoja-historial'), true);
+  const filas = await pagina.$$('.fila-historial');
+  assert.ok(filas.length >= 8, `historial con ${filas.length} entradas`);
+  await pagina.tap('.fila-historial >> nth=0'); // π
+  assert.equal(await pagina.isVisible('#hoja-historial'), false);
+  assert.match(await pagina.textContent('#expresion'), /π/);
+
+  // 10) Pestañas
+  await pagina.tap('.tab[data-tab="que"]');
+  assert.equal(await pagina.isVisible('#que'), true);
+  assert.equal(await pagina.isVisible('#calc'), false);
+  assert.match(await pagina.textContent('#que h2'), /plecativos/);
+  if (capturas) await pagina.screenshot({ path: path.join(capturas, `${dispositivo}-que.png`) });
+  await pagina.tap('.tab[data-tab="como"]');
+  assert.equal(await pagina.isVisible('#como'), true);
+  if (capturas) await pagina.screenshot({ path: path.join(capturas, `${dispositivo}-como.png`) });
+  await pagina.tap('.tab[data-tab="calc"]');
+  assert.equal(await pagina.isVisible('#calc'), true);
+
+  // 11) Diseño: sin desbordes y todo el teclado a la vista sin hacer scroll
+  const medidas = await pagina.evaluate(() => {
+    const t = document.querySelector('#teclado').getBoundingClientRect();
+    const tabs = document.querySelector('.pestanas').getBoundingClientRect();
+    return { ancho: document.documentElement.scrollWidth, vw: innerWidth, fondoTeclado: t.bottom, arribaTabs: tabs.top, scroll: document.scrollingElement.scrollHeight, vh: innerHeight };
+  });
+  assert.ok(medidas.ancho <= medidas.vw, `sin desborde horizontal (${medidas.ancho} > ${medidas.vw})`);
+  assert.ok(medidas.fondoTeclado <= medidas.arribaTabs + 1, 'el teclado no queda tapado por las pestañas');
+  assert.ok(medidas.scroll <= medidas.vh + 1, 'la calculadora cabe en la pantalla');
+
+  // 12) Vibración (en Android, navigator.vibrate)
+  const vibraciones = await pagina.evaluate(() => window.__vibraciones);
+  if (await pagina.evaluate(() => 'vibrate' in navigator)) {
+    assert.ok(vibraciones.length > 20, 'las teclas vibran');
+    await pagina.tap('#btn-vibrar');
+    const antes = (await pagina.evaluate(() => window.__vibraciones.length));
+    await tocar('7');
+    assert.equal(await pagina.evaluate(() => window.__vibraciones.length), antes, 'se puede desactivar');
+    await pagina.tap('#btn-vibrar');
+  }
+
+  if (capturas) {
+    await tocar('ac', '-', '2', '×', '-', '3');
+    await igual();
+    await pagina.waitForTimeout(120);
+    await pagina.screenshot({ path: path.join(capturas, `${dispositivo}-calc.png`) });
+    await tocar('ac', '1', 'frac', '2', 'der', '+', 'raiz2', '3', 'der', '×', '|', '2', 'pot2');
+    await pagina.waitForTimeout(700);
+    await pagina.screenshot({ path: path.join(capturas, `${dispositivo}-natural.png`) });
+  }
+  await contexto.close();
+}
 
 (async () => {
   await new Promise((ok) => servidor.listen(0, ok));
@@ -24,94 +166,9 @@ const servidor = http.createServer((req, res) => {
   const navegador = await chromium.launch({ proxy });
   const errores = [];
   try {
-    const pagina = await navegador.newPage({ viewport: { width: 1100, height: 900 } });
-    pagina.on('console', (m) => m.type() === 'error' && errores.push(m.text()));
-    pagina.on('pageerror', (e) => errores.push(e.message));
-    await pagina.goto(url);
-
-    const resultado = () => pagina.textContent('#resultado');
-    const pulsar = async (...teclas) => { for (const t of teclas) await pagina.click(`#teclado button:text-is("${t}")`); };
-
-    // 1) Con los botones: |3 + 4 = +1
-    await pulsar('|', '3', '+', '4', '=');
-    assert.equal(await resultado(), '+1');
-    assert.equal(await pagina.inputValue('#expresion'), ' | 3 + 4');
-
-    // 2) Ans y borrar: (+1) × -2 → -2
-    await pulsar('C', 'Ans', '×', '−', '2', '=');
-    assert.equal(await pagina.inputValue('#expresion'), '(+1) ×  - 2');
-    assert.equal(await resultado(), '-2');
-    await pulsar('⌫');
-    assert.equal(await pagina.inputValue('#expresion'), '(+1) ×  -');
-    await pulsar('⌫');
-    assert.equal(await pagina.inputValue('#expresion'), '(+1) ×');
-    await pulsar('⌫');
-    assert.equal(await pagina.inputValue('#expresion'), '(+1)');
-
-    // 3) Escribiendo con el teclado
-    await pagina.fill('#expresion', '');
-    await pagina.type('#expresion', '-2*-3');
-    await pagina.keyboard.press('Enter');
-    assert.equal(await resultado(), '|6');
-
-    // 4) Potencia y división
-    await pagina.fill('#expresion', '-2^2');
-    await pagina.keyboard.press('Enter');
-    assert.equal(await resultado(), '|4');
-    await pagina.fill('#expresion', '+6/-2');
-    await pagina.keyboard.press('Enter');
-    assert.equal(await resultado(), '|3');
-
-    // 5) Errores visibles y sin excepciones
-    await pagina.fill('#expresion', '5 ÷ 0');
-    await pagina.keyboard.press('Enter');
-    assert.equal(await pagina.isVisible('#error'), true);
-    assert.match(await pagina.textContent('#error'), /dividir entre 0/);
-    await pagina.fill('#expresion', '(2 + 3');
-    await pagina.keyboard.press('Enter');
-    assert.match(await pagina.textContent('#error'), /paréntesis/);
-    await pagina.fill('#expresion', '2 +');
-    assert.equal(await pagina.isVisible('#error'), false, 'la vista previa no muestra errores');
-
-    // 6) Ejemplos y no asociatividad
-    await pagina.click('button.ejemplo:text-is("5 + (-3 + |2)")');
-    assert.equal(await resultado(), '+4');
-
-    // 7) Historial (persistente) y reutilización
-    const filas = await pagina.$$eval('#historial .h-res', (n) => n.map((x) => x.textContent));
-    assert.deepEqual(filas.slice(0, 3), ['= +4', '= |3', '= |4']);
-    await pagina.reload();
-    assert.equal(await pagina.locator('#historial li').count(), 6); // los errores no se guardan
-    await pagina.click('#historial li:nth-child(2) button');
-    assert.equal(await pagina.inputValue('#expresion'), '+6/-2');
-    assert.equal(await resultado(), '|3');
-
-    // 8) Recta: punto pleccativo dibujado en el eje de 240°
-    const punto = await pagina.$eval('#recta .punto', (c) => [c.getAttribute('class'), +c.getAttribute('cx'), +c.getAttribute('cy')]);
-    assert.equal(punto[0], 'punto c-plec');
-    assert.ok(punto[1] < 160 && punto[2] > 150, 'el punto pleccativo va abajo a la izquierda');
-
-    if (capturas) {
-      await pagina.fill('#expresion', '|3 + 4');
-      await pagina.keyboard.press('Enter');
-      await pagina.screenshot({ path: path.join(capturas, 'escritorio.png'), fullPage: true });
+    for (const dispositivo of ['iPhone 14', 'Pixel 7', 'iPhone SE']) {
+      await probarMovil(navegador, url, dispositivo, capturas, errores);
     }
-
-    // 9) Móvil
-    const movil = await navegador.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-    movil.on('pageerror', (e) => errores.push(e.message));
-    await movil.goto(url);
-    await movil.tap('#teclado button:text-is("−")');
-    await movil.tap('#teclado button:text-is("2")');
-    await movil.tap('#teclado button:text-is("×")');
-    await movil.tap('#teclado button:text-is("−")');
-    await movil.tap('#teclado button:text-is("3")');
-    await movil.tap('#teclado button:text-is("=")');
-    assert.equal(await movil.textContent('#resultado'), '|6');
-    const anchoDoc = await movil.evaluate(() => document.documentElement.scrollWidth);
-    assert.ok(anchoDoc <= 390, `sin desbordamiento horizontal (ancho ${anchoDoc})`);
-    if (capturas) await movil.screenshot({ path: path.join(capturas, 'movil.png'), fullPage: true });
-
     assert.deepEqual(errores, [], 'sin errores en la consola');
     console.log('Prueba en navegador: todo correcto');
   } finally {

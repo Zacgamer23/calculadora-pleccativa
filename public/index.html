@@ -2,131 +2,279 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Calculadora pleccativa · el tercer tipo de número</title>
-  <meta name="description" content="Calculadora de números pleccativos (|3), el 'tercer tipo de número' del meme: además de positivos y negativos.">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%237c5cff'/%3E%3Crect x='44' y='18' width='12' height='64' rx='6' fill='white'/%3E%3C/svg%3E">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0b1f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Plecativa">
+  <title>Calculadora plecativa · el tercer tipo de número</title>
+  <meta name="description" content="Calculadora de números plecativos (|3), el 'tercer tipo de número' del meme: además de positivos y negativos.">
+  <link rel="icon" href="icono.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icono.svg">
+  <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <header class="cabecera">
-    <h1>Calculadora <span class="marca">|pleccativa</span></h1>
-    <p class="lema">Positivo, negativo y… <strong>pleccativo</strong>. El tercer tipo de número que nadie pidió.</p>
-  </header>
+  <div class="fondo" aria-hidden="true"><div class="mancha m1"></div><div class="mancha m2"></div></div>
 
-  <main>
-    <section class="calculadora" aria-label="Calculadora">
-      <div class="pantalla">
-        <label for="expresion" class="oculto">Operación</label>
-        <input id="expresion" type="text" inputmode="none" autocomplete="off" spellcheck="false"
-               placeholder="Ej.: |3 + 4" aria-describedby="resultado">
-        <output id="resultado" class="resultado" aria-live="polite">0</output>
-        <p id="error" class="error" role="alert" hidden></p>
+  <main id="app">
+    <!-- ===================== CALCULADORA ===================== -->
+    <section id="calc" class="pestana activa" aria-label="Calculadora">
+      <header class="barra">
+        <h1 class="logo"><span class="logo-barra">|</span>plecativa</h1>
+        <div class="barra-acciones">
+          <button id="btn-modo" class="chip" aria-pressed="false">Científica</button>
+          <button id="btn-historial" class="icono" aria-label="Historial">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7" /><path d="M3 4v5h5" /><path d="M12 7v5l3 2" /></svg>
+          </button>
+          <button id="btn-vibrar" class="icono" aria-pressed="true" aria-label="Vibración activada">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 8v8M21 8v8" class="ondas" /></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="pantalla" id="pantalla">
+        <span id="racha" class="racha" hidden></span>
+        <div class="expresion-caja" id="expresion-caja">
+          <div class="expresion" id="expresion" role="textbox" aria-label="Operación" tabindex="0"></div>
+        </div>
+        <div class="fila-resultado">
+          <svg id="brujula" class="brujula" viewBox="-30 -30 60 60" aria-hidden="true">
+            <line class="b-eje b-pos" x1="0" y1="0" x2="26" y2="0" />
+            <line class="b-eje b-neg" x1="0" y1="0" x2="-13" y2="-22.5" />
+            <line class="b-eje b-plec" x1="0" y1="0" x2="-13" y2="22.5" />
+            <g id="aguja" class="aguja"><line x1="0" y1="0" x2="20" y2="0" /><circle cx="20" cy="0" r="4" /></g>
+            <circle r="3" class="b-centro" />
+          </svg>
+          <div class="resultado-caja">
+            <output class="resultado" id="resultado" aria-live="polite"></output>
+          </div>
+        </div>
+        <div class="fila-extra">
+          <div class="flechas">
+            <button class="flecha" data-k="izq" aria-label="Mover el cursor a la izquierda"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg></button>
+            <button class="flecha" data-k="der" aria-label="Mover el cursor a la derecha"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg></button>
+          </div>
+          <div class="extra" id="extra" aria-live="polite"></div>
+        </div>
       </div>
 
-      <div class="teclado" id="teclado">
-        <button data-accion="borrar-todo" class="tecla funcion" title="Borrar todo">C</button>
-        <button data-accion="borrar" class="tecla funcion" title="Borrar uno" aria-label="Borrar uno">⌫</button>
-        <button data-texto="(" class="tecla funcion">(</button>
-        <button data-texto=")" class="tecla funcion">)</button>
-        <button data-texto=" ÷ " class="tecla op" title="Dividir" aria-label="dividir">÷</button>
+      <div class="teclados">
+        <div class="teclado cientifico" id="cientifico" hidden>
+          <button class="tecla t-fn" data-k="pi">π</button>
+          <button class="tecla t-fn" data-k="ans">Ans</button>
+          <button class="tecla t-fn" data-k="sd" aria-label="Cambiar entre fracción y decimal">S⇔D</button>
+          <button class="tecla t-fn" data-k="potn" aria-label="Potencia"><span class="mx">x<sup>y</sup></span></button>
+          <button class="tecla t-fn" data-k="pot3" aria-label="Al cubo"><span class="mx">x<sup>3</sup></span></button>
+          <button class="tecla t-fn" data-k="inv" aria-label="Inverso"><span class="mx">x<sup>−1</sup></span></button>
+          <button class="tecla t-fn" data-k="raiz3" aria-label="Raíz cúbica"><span class="mx"><sup class="idx">3</sup>√</span></button>
+          <button class="tecla t-fn" data-k="raizn" aria-label="Raíz enésima"><span class="mx"><sup class="idx">n</sup>√</span></button>
+        </div>
 
-        <button data-texto="7" class="tecla">7</button>
-        <button data-texto="8" class="tecla">8</button>
-        <button data-texto="9" class="tecla">9</button>
-        <button data-texto="^" class="tecla op" title="Potencia (exponente entero)" aria-label="potencia">xⁿ</button>
-        <button data-texto=" × " class="tecla op" title="Multiplicar" aria-label="multiplicar">×</button>
+        <div class="teclado basico" id="teclado">
+          <button class="tecla t-borrar" data-k="ac" aria-label="Borrar todo">AC</button>
+          <button class="tecla t-fn" data-k="borrar" aria-label="Borrar">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5h11v14H9l-6-7z" /><path d="M12 9l5 6M17 9l-5 6" /></svg>
+          </button>
+          <button class="tecla t-fn" data-k="(">(</button>
+          <button class="tecla t-fn" data-k=")">)</button>
 
-        <button data-texto="4" class="tecla">4</button>
-        <button data-texto="5" class="tecla">5</button>
-        <button data-texto="6" class="tecla">6</button>
-        <button data-texto="~" class="tecla op" title="Girar 240° (multiplicar por |1)" aria-label="girar 240 grados">~</button>
-        <button data-texto=" - " class="tecla op" title="Negativo / restar" aria-label="menos">−</button>
+          <button class="tecla t-fn" data-k="pot2" aria-label="Al cuadrado"><span class="mx">x<sup>2</sup></span></button>
+          <button class="tecla t-fn" data-k="raiz2" aria-label="Raíz cuadrada"><span class="mx">√</span></button>
+          <button class="tecla t-fn" data-k="frac" aria-label="Fracción"><span class="mini-frac"><span>□</span><span>□</span></span></button>
+          <button class="tecla t-op" data-k="÷" aria-label="Dividir">÷</button>
 
-        <button data-texto="1" class="tecla">1</button>
-        <button data-texto="2" class="tecla">2</button>
-        <button data-texto="3" class="tecla">3</button>
-        <button data-texto=" | " class="tecla op plec" title="Pleccativo / pleccar" aria-label="pleccativo">|</button>
-        <button data-texto=" + " class="tecla op" title="Positivo / sumar" aria-label="más">+</button>
+          <button class="tecla" data-k="7">7</button>
+          <button class="tecla" data-k="8">8</button>
+          <button class="tecla" data-k="9">9</button>
+          <button class="tecla t-op" data-k="×" aria-label="Multiplicar">×</button>
 
-        <button data-texto="0" class="tecla">0</button>
-        <button data-texto="." class="tecla" aria-label="coma decimal">.</button>
-        <button data-accion="ans" class="tecla funcion" title="Último resultado">Ans</button>
-        <button data-accion="igual" class="tecla igual">=</button>
-      </div>
-      <p class="pista">También puedes escribir con el teclado: <kbd>|</kbd> <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>^</kbd> <kbd>~</kbd> y <kbd>Enter</kbd>.</p>
-    </section>
+          <button class="tecla" data-k="4">4</button>
+          <button class="tecla" data-k="5">5</button>
+          <button class="tecla" data-k="6">6</button>
+          <button class="tecla t-op t-neg" data-k="-" aria-label="Menos">−</button>
 
-    <section class="tarjeta recta" aria-label="Recta de tres direcciones">
-      <h2>La recta de tres direcciones</h2>
-      <svg id="recta" viewBox="0 0 320 300" role="img" aria-label="Recta de tres direcciones con el resultado marcado"></svg>
-      <p class="nota">Los tres signos salen del 0 separados 120°: <b class="c-pos">+</b> a 0°, <b class="c-neg">−</b> a 120° y <b class="c-plec">|</b> a 240°.</p>
-    </section>
+          <button class="tecla" data-k="1">1</button>
+          <button class="tecla" data-k="2">2</button>
+          <button class="tecla" data-k="3">3</button>
+          <button class="tecla t-op t-pos" data-k="+" aria-label="Más">+</button>
 
-    <section class="tarjeta historial" aria-label="Historial">
-      <div class="titulo-fila">
-        <h2>Historial</h2>
-        <button id="limpiar-historial" class="enlace">Borrar</button>
-      </div>
-      <ol id="historial"></ol>
-      <p id="historial-vacio" class="nota">Aún no has hecho ninguna operación.</p>
-    </section>
-
-    <section class="tarjeta reglas" id="reglas">
-      <h2>¿Cómo funcionan los números pleccativos?</h2>
-      <p>Un número normal es positivo (<code>+3</code>) o negativo (<code>-3</code>). Un número <b>pleccativo</b> se escribe con una barra delante: <code>|3</code>. El cero es de todos y no tiene signo.</p>
-
-      <h3>Multiplicar y dividir</h3>
-      <p>Las cantidades se multiplican como siempre y el signo gira según esta tabla:</p>
-      <table class="tabla-signos">
-        <thead><tr><th>×</th><th class="c-pos">+</th><th class="c-neg">−</th><th class="c-plec">|</th></tr></thead>
-        <tbody>
-          <tr><th class="c-pos">+</th><td class="c-pos">+</td><td class="c-neg">−</td><td class="c-plec">|</td></tr>
-          <tr><th class="c-neg">−</th><td class="c-neg">−</td><td class="c-plec">|</td><td class="c-pos">+</td></tr>
-          <tr><th class="c-plec">|</th><td class="c-plec">|</td><td class="c-pos">+</td><td class="c-neg">−</td></tr>
-        </tbody>
-      </table>
-      <p>Así que <b>negativo × negativo = pleccativo</b>. La división deshace la multiplicación, y las potencias enteras hacen girar el signo cada tres pasos: <code>(-2)^2 = |4</code>, <code>(-2)^3 = +8</code>.</p>
-
-      <h3>Sumar, restar y pleccar</h3>
-      <ul>
-        <li><b>Mismo signo:</b> se suman las cantidades. <code>|2 + |3 = |5</code></li>
-        <li><b>Distinto signo y misma cantidad:</b> se anulan. <code>+3 + |3 = 0</code></li>
-        <li><b>Distinto signo:</b> gana el mayor y se reduce en el menor. <code>|3 + 4 = +1</code></li>
-        <li><b>Restar</b> es sumar el número girado 120°: <code>a - b = a + (-b)</code>.</li>
-        <li><b>Pleccar</b> es sumar el número girado 240°: <code>a | b = a + (~b)</code>.</li>
-      </ul>
-      <p><code>-x</code> gira el signo + → − → | → + y <code>~x</code> lo gira al revés + → | → − → +.</p>
-
-      <h3>Rarezas</h3>
-      <ul>
-        <li>Cada número tiene <b>dos opuestos</b>: <code>+3 + -3 = 0</code> y también <code>+3 + |3 = 0</code>.</li>
-        <li>La suma <b>no es asociativa</b>: <code>(5 + -3) + |2 = 0</code>, pero <code>5 + (-3 + |2) = +4</code>. La calculadora opera de izquierda a derecha, y × y ÷ van antes que + − |.</li>
-        <li>Un signo pegado a un número forma parte de él: <code>-2^2</code> es <code>(-2)^2 = |4</code>.</li>
-      </ul>
-
-      <h3>Prueba estos ejemplos</h3>
-      <div class="ejemplos" id="ejemplos">
-        <button class="ejemplo">|3 + 4</button>
-        <button class="ejemplo">|3 - 4</button>
-        <button class="ejemplo">-2 × -3</button>
-        <button class="ejemplo">|2 × |3</button>
-        <button class="ejemplo">-2^2</button>
-        <button class="ejemplo">+6 ÷ -2</button>
-        <button class="ejemplo">+5 | -2</button>
-        <button class="ejemplo">5 + (-3 + |2)</button>
+          <button class="tecla" data-k="0">0</button>
+          <button class="tecla" data-k="." aria-label="Coma decimal">,</button>
+          <button class="tecla t-plec" data-k="|" aria-label="Plecativo">|</button>
+          <button class="tecla t-igual" data-k="=" aria-label="Igual">=</button>
+        </div>
       </div>
     </section>
 
-    <section class="tarjeta origen">
-      <h2>¿De dónde sale esto?</h2>
-      <p>Los números pleccativos son un <b>meme</b>, no matemáticas de verdad. Nacieron el 30 de noviembre de 2026 en X, cuando <a href="https://x.com/kittenfacerb" rel="noopener" target="_blank">@kittenfacerb</a> publicó «i made a third type of number» con una recta de tres direcciones y los números |1, |2, |3… dentro de la moda de inventar «nuevos conceptos».</p>
-      <p>El autor original no explicó cómo operar con ellos, y en internet circulan varias propuestas de reglas. Esta calculadora usa el sistema coherente de la librería <a href="https://github.com/davep/pleccative" rel="noopener" target="_blank">pleccative</a> de Dave Pearson (licencia MIT) y está comprobada con los casos de prueba de esa librería.</p>
-      <p class="nota">Más información: <a href="https://pleccative.davep.dev/" rel="noopener" target="_blank">pleccative.davep.dev</a> · <a href="https://knowyourmeme.com/memes/pleccative-numbers" rel="noopener" target="_blank">Know Your Meme</a></p>
+    <!-- ===================== ¿QUÉ SON? ===================== -->
+    <section id="que" class="pestana texto" aria-label="¿Qué son los plecativos?" hidden>
+      <h2>¿Qué son los números plecativos?</h2>
+      <p class="entradilla">Un número normal es <b class="s-pos">positivo</b> (<code>+3</code>) o <b class="s-neg">negativo</b> (<code>-3</code>). Un número <b class="s-plec">plecativo</b> es el <b>tercer tipo</b>: se escribe con una barra delante, <code>|3</code>.</p>
+
+      <div class="tarjeta">
+        <h3>La recta de tres direcciones</h3>
+        <svg class="recta-grande" viewBox="-110 -100 220 200" role="img" aria-label="Del cero salen tres semirrectas separadas 120 grados: positivos a la derecha, negativos arriba a la izquierda y plecativos abajo a la izquierda.">
+          <line class="r-pos" x1="0" y1="0" x2="92" y2="0" /><text class="t-pos" x="100" y="6">+</text>
+          <line class="r-neg" x1="0" y1="0" x2="-46" y2="-80" /><text class="t-neg" x="-54" y="-82">−</text>
+          <line class="r-plec" x1="0" y1="0" x2="-46" y2="80" /><text class="t-plec" x="-56" y="96">|</text>
+          <g class="r-marcas">
+            <circle cx="30" cy="0" r="3" class="f-pos" /><circle cx="60" cy="0" r="3" class="f-pos" />
+            <circle cx="-15" cy="-26" r="3" class="f-neg" /><circle cx="-30" cy="-52" r="3" class="f-neg" />
+            <circle cx="-15" cy="26" r="3" class="f-plec" /><circle cx="-30" cy="52" r="3" class="f-plec" />
+          </g>
+          <text class="r-etq" x="30" y="18">+1</text><text class="r-etq" x="60" y="18">+2</text>
+          <text class="r-etq" x="-2" y="-30">−1</text><text class="r-etq" x="-17" y="-56">−2</text>
+          <text class="r-etq" x="-2" y="38">|1</text><text class="r-etq" x="-17" y="64">|2</text>
+          <circle r="5" class="r-cero" />
+        </svg>
+        <p>En vez de una recta con dos sentidos, hay <b>tres caminos</b> que salen del 0 separados 120°. El 0 es de todos y no tiene signo.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Multiplicar y dividir</h3>
+        <p>Las cantidades se multiplican como siempre y el signo gira según esta tabla:</p>
+        <table class="tabla-signos">
+          <thead><tr><th>×</th><th class="s-pos">+</th><th class="s-neg">−</th><th class="s-plec">|</th></tr></thead>
+          <tbody>
+            <tr><th class="s-pos">+</th><td class="s-pos">+</td><td class="s-neg">−</td><td class="s-plec">|</td></tr>
+            <tr><th class="s-neg">−</th><td class="s-neg">−</td><td class="s-plec">|</td><td class="s-pos">+</td></tr>
+            <tr><th class="s-plec">|</th><td class="s-plec">|</td><td class="s-pos">+</td><td class="s-neg">−</td></tr>
+          </tbody>
+        </table>
+        <p>La estrella: <b>negativo × negativo = plecativo</b> (<code>-2 × -3 = |6</code>). Dividir deshace la multiplicación.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Sumar, restar y plecar</h3>
+        <ul>
+          <li><b>Mismo signo:</b> se suman. <code>|2 + |3 = |5</code></li>
+          <li><b>Distinto signo, misma cantidad:</b> se anulan. <code>+3 + |3 = 0</code></li>
+          <li><b>Distinto signo:</b> gana el mayor y se reduce en el menor. <code>|3 + 4 = +1</code></li>
+          <li><b>Restar</b> es sumar el número girado una vez: <code>a − b = a + (−b)</code>. Girar: <span class="s-pos">+</span> → <span class="s-neg">−</span> → <span class="s-plec">|</span> → <span class="s-pos">+</span>.</li>
+          <li><b>Plecar</b> es sumar el número girado dos veces: <code>a | b = a + (|b)</code>. Girar: <span class="s-pos">+</span> → <span class="s-plec">|</span> → <span class="s-neg">−</span> → <span class="s-pos">+</span>.</li>
+        </ul>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Potencias y raíces</h3>
+        <p>Al elevar a un número, el signo gira una vez por cada vez que se multiplica:</p>
+        <ul>
+          <li><code>(−2)² = |4</code> · <code>(|2)² = −4</code> · <code>(+2)² = +4</code></li>
+          <li>Al <b>cubo</b> todo sale positivo: <code>(−2)³ = (|2)³ = (+2)³ = +8</code>.</li>
+        </ul>
+        <p>Por eso <b>todos los números tienen raíz cuadrada</b>, y es única: <code>√(−4) = |2</code> y <code>√(|4) = −2</code>. En cambio, la <b>raíz cúbica</b> solo existe para los positivos, y tiene tres soluciones: <code>∛8 = +2</code>, <code>−2</code> o <code>|2</code>.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Rarezas</h3>
+        <ul>
+          <li>Cada número tiene <b>dos opuestos</b>: <code>+3 + −3 = 0</code> y <code>+3 + |3 = 0</code>.</li>
+          <li>La suma <b>no es asociativa</b>: <code>(5 + −3) + |2 = 0</code>, pero <code>5 + (−3 + |2) = +4</code>.</li>
+        </ul>
+      </div>
+
+      <div class="tarjeta">
+        <h3>¿De dónde sale esto?</h3>
+        <p>Es un <b>meme</b>, no matemáticas de verdad. Nació el 30 de noviembre de 2026 en X, cuando <a href="https://x.com/kittenfacerb" rel="noopener" target="_blank">@kittenfacerb</a> publicó «i made a third type of number» con una recta de tres direcciones. En inglés se llaman <i>pleccative numbers</i>.</p>
+        <p>El autor no explicó cómo operar, y en internet circulan varias propuestas. Esta calculadora usa las reglas de la librería <a href="https://github.com/davep/pleccative" rel="noopener" target="_blank">pleccative</a> de Dave Pearson (licencia MIT), que coinciden con el ejemplo viral <code>|3 + 4 = 1</code>, y está comprobada con los casos de prueba de esa librería.</p>
+        <p class="nota">Más: <a href="https://pleccative.davep.dev/" rel="noopener" target="_blank">pleccative.davep.dev</a> · <a href="https://knowyourmeme.com/memes/pleccative-numbers" rel="noopener" target="_blank">Know Your Meme</a></p>
+      </div>
+    </section>
+
+    <!-- ===================== CÓMO SE USA ===================== -->
+    <section id="como" class="pestana texto" aria-label="Cómo se usa la calculadora" hidden>
+      <h2>Cómo se usa</h2>
+
+      <div class="tarjeta">
+        <h3>Los tres signos</h3>
+        <p>Las teclas <kbd class="s-pos">+</kbd> <kbd class="s-neg">−</kbd> <kbd class="s-plec">|</kbd> sirven para dos cosas:</p>
+        <ul>
+          <li><b>Delante de un número</b> le dan su signo: <code>|3</code>, <code>−2</code>.</li>
+          <li><b>Entre dos números</b> son una operación: sumar, restar o plecar.</li>
+        </ul>
+        <p>Por ejemplo, <code>5 − |2</code> es «5 menos el plecativo 2».</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Fracciones</h3>
+        <p>Pulsa <kbd><span class="mini-frac"><span>□</span><span>□</span></span></kbd>. Si acabas de escribir un número, se convierte en el numerador y pasas a escribir el denominador. Los resultados salen en fracción exacta (<code>1/3</code>, no 0,333…). Toca el resultado, o <kbd>S⇔D</kbd> en modo científico, para verlo en decimal.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Potencias y raíces</h3>
+        <ul>
+          <li><kbd>x²</kbd> eleva al cuadrado lo que tengas justo antes.</li>
+          <li><kbd>√</kbd> abre una raíz: escribe dentro y pulsa <kbd>▶</kbd> para salir.</li>
+          <li>En modo científico tienes <kbd>xʸ</kbd> (cualquier exponente, también fracciones), <kbd>x³</kbd>, <kbd>x⁻¹</kbd>, <kbd>∛</kbd> y <kbd>ⁿ√</kbd>.</li>
+          <li>Un signo pegado a un número va con él: <code>−2²</code> es <code>(−2)² = |4</code>.</li>
+        </ul>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Moverse por la operación</h3>
+        <p><b>Toca</b> cualquier parte de la operación para poner el cursor ahí, o usa las flechas <kbd>◀</kbd> <kbd>▶</kbd> de la pantalla. Sirven, por ejemplo, para salir de una fracción o de un exponente. <kbd>⌫</kbd> borra hacia atrás y <kbd>AC</kbd> lo borra todo.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Seguir calculando</h3>
+        <p>Después de <kbd>=</kbd>, si pulsas una operación se sigue con el resultado (<kbd>Ans</kbd>). Si pulsas un número, empiezas de cero. El <b>historial</b> (arriba) guarda tus últimas operaciones: tócalas para recuperarlas.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Orden de las operaciones</h3>
+        <p>Primero potencias y raíces, luego <kbd>×</kbd> <kbd>÷</kbd>, y al final <kbd>+</kbd> <kbd>−</kbd> <kbd>|</kbd>, de izquierda a derecha. Usa paréntesis si quieres otro orden: aquí importa, porque la suma plecativa no es asociativa.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Valores aproximados</h3>
+        <p>Si un resultado no es exacto (por ejemplo <code>√2</code> o <code>π</code>), aparece con <b>≈</b> delante.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Vibración</h3>
+        <p>Las teclas vibran al pulsarlas. Puedes quitarlo con el botón <svg class="icono-texto" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" /><path d="M3 8v8M21 8v8" /></svg> de arriba. En iPhone hace falta iOS 18 o posterior, y que el modo silencio y la vibración del sistema lo permitan.</p>
+      </div>
+
+      <div class="tarjeta">
+        <h3>Instalarla como app</h3>
+        <p>En el navegador del móvil, usa «Añadir a pantalla de inicio» y se abrirá a pantalla completa como una app.</p>
+      </div>
+      <p class="pie">Hecho por diversión: no lo uses en tu examen de matemáticas.</p>
     </section>
   </main>
 
-  <footer class="pie">Hecho por diversión: no lo uses en tu examen de matemáticas.</footer>
+  <nav class="pestanas" aria-label="Secciones">
+    <button class="tab activa" data-tab="calc" aria-current="page">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="2.5" width="14" height="19" rx="3" /><path d="M8.5 6.5h7M9 11h.01M12 11h.01M15 11h.01M9 14.5h.01M12 14.5h.01M15 14.5h.01M9 18h.01M12 18h.01M15 18h.01" /></svg>
+      <span>Calcular</span>
+    </button>
+    <button class="tab" data-tab="que">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12h9M12 12 7.5 4.2M12 12l-4.5 7.8" /><circle cx="12" cy="12" r="1.6" /></svg>
+      <span>¿Qué son?</span>
+    </button>
+    <button class="tab" data-tab="como">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.6v.6M12 17h.01" /></svg>
+      <span>Cómo se usa</span>
+    </button>
+  </nav>
+
+  <div class="hoja-fondo" id="hoja-fondo" hidden></div>
+  <section class="hoja" id="hoja-historial" aria-label="Historial" hidden>
+    <div class="hoja-asa" aria-hidden="true"></div>
+    <div class="hoja-cabecera">
+      <h2>Historial</h2>
+      <button class="enlace" id="limpiar-historial">Borrar todo</button>
+    </div>
+    <ol id="historial"></ol>
+    <p id="historial-vacio" class="nota">Aún no has hecho ninguna operación.</p>
+  </section>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+  <div id="particulas" class="particulas" aria-hidden="true"></div>
+  <!-- iOS 18+ no tiene navigator.vibrate(): pulsar un interruptor nativo produce un toque háptico. -->
+  <label id="haptico" class="haptico" aria-hidden="true"><input type="checkbox" switch tabindex="-1"></label>
 
   <script type="module" src="app.js"></script>
 </body>
