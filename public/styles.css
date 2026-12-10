@@ -1,0 +1,188 @@
+:root {
+  --fondo: #0f1020;
+  --tarjeta: #1a1b33;
+  --borde: #2c2e52;
+  --texto: #ecebff;
+  --suave: #a5a6c9;
+  --pos: #38c793;
+  --neg: #ff6b7a;
+  --plec: #a78bfa;
+  --acento: #7c5cff;
+  --tecla: #25274a;
+  --tecla-hover: #303364;
+  --radio: 16px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: radial-gradient(circle at 20% -10%, #2a1f6b 0%, transparent 45%), var(--fondo);
+  color: var(--texto);
+  line-height: 1.55;
+  min-height: 100vh;
+}
+
+a { color: var(--plec); }
+code, kbd, .resultado, input, .tecla, .h-exp, .h-res {
+  font-family: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+}
+code { background: #26284a; padding: 0.1em 0.4em; border-radius: 6px; font-size: 0.92em; }
+kbd { border: 1px solid var(--borde); border-bottom-width: 2px; padding: 0 0.35em; border-radius: 5px; font-size: 0.85em; }
+
+.oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+.cabecera { text-align: center; padding: 2.5rem 1rem 1.5rem; }
+.cabecera h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: -0.02em; }
+.marca { color: var(--plec); }
+.lema { margin: 0.5rem auto 0; color: var(--suave); max-width: 36rem; }
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  gap: 1.25rem;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 0 1rem 2rem;
+  align-items: start;
+}
+
+.calculadora, .tarjeta {
+  background: var(--tarjeta);
+  border: 1px solid var(--borde);
+  border-radius: var(--radio);
+  padding: 1.1rem;
+}
+.calculadora { grid-row: span 2; box-shadow: 0 20px 60px -25px #7c5cff88; }
+.reglas, .origen { grid-column: 1 / -1; }
+
+h2 { margin: 0 0 0.6rem; font-size: 1.2rem; }
+h3 { margin: 1.2rem 0 0.3rem; font-size: 1rem; color: var(--plec); }
+
+/* Pantalla */
+.pantalla {
+  background: #0b0c1a;
+  border: 1px solid var(--borde);
+  border-radius: 12px;
+  padding: 0.8rem 0.9rem;
+  margin-bottom: 0.9rem;
+}
+#expresion {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--suave);
+  font-size: 1.15rem;
+  text-align: right;
+  caret-color: var(--plec);
+}
+.resultado {
+  display: block;
+  text-align: right;
+  font-size: clamp(2rem, 9vw, 2.8rem);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  min-height: 1.3em;
+}
+.resultado.previa { opacity: 0.55; }
+.error { color: var(--neg); margin: 0.3rem 0 0; text-align: right; font-size: 0.92rem; }
+
+/* Teclado */
+.teclado { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.5rem; }
+.tecla {
+  appearance: none;
+  border: 1px solid transparent;
+  background: var(--tecla);
+  color: var(--texto);
+  font-size: 1.25rem;
+  padding: 0.8rem 0;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.12s, transform 0.06s;
+  touch-action: manipulation;
+}
+.tecla:hover { background: var(--tecla-hover); }
+.tecla:active { transform: scale(0.96); }
+.tecla:focus-visible, button:focus-visible { outline: 2px solid var(--plec); outline-offset: 2px; }
+.tecla.funcion { color: var(--suave); }
+.tecla.op { color: var(--plec); font-weight: 700; }
+.tecla.plec { background: #3a2c78; color: #fff; }
+.tecla.igual { grid-column: span 2; background: var(--acento); font-weight: 700; }
+.tecla.igual:hover { background: #8f73ff; }
+.pista { color: var(--suave); font-size: 0.82rem; margin: 0.8rem 0 0; }
+
+/* Recta */
+#recta { width: 100%; max-width: 360px; display: block; margin: 0 auto; }
+#recta .eje { stroke-width: 3; stroke-linecap: round; }
+#recta .eje.c-pos { stroke: var(--pos); }
+#recta .eje.c-neg { stroke: var(--neg); }
+#recta .eje.c-plec { stroke: var(--plec); }
+#recta .marca.c-pos { fill: var(--pos); }
+#recta .marca.c-neg { fill: var(--neg); }
+#recta .marca.c-plec { fill: var(--plec); }
+#recta .etiqueta { font: 11px ui-monospace, Menlo, monospace; fill: var(--suave); }
+#recta .simbolo { font: 700 20px ui-monospace, Menlo, monospace; }
+#recta text.c-pos { fill: var(--pos); }
+#recta text.c-neg { fill: var(--neg); }
+#recta text.c-plec { fill: var(--plec); }
+#recta .origen { fill: var(--texto); }
+#recta .punto { stroke: #fff; stroke-width: 3; }
+#recta .punto.c-pos { fill: var(--pos); }
+#recta .punto.c-neg { fill: var(--neg); }
+#recta .punto.c-plec { fill: var(--plec); }
+#recta .punto.neutro { fill: var(--texto); }
+
+.c-pos { color: var(--pos); }
+.c-neg { color: var(--neg); }
+.c-plec { color: var(--plec); }
+.nota { color: var(--suave); font-size: 0.9rem; margin: 0.4rem 0 0; }
+
+/* Historial */
+.titulo-fila { display: flex; justify-content: space-between; align-items: baseline; }
+.enlace { background: none; border: 0; color: var(--plec); cursor: pointer; font: inherit; font-size: 0.9rem; }
+#historial { list-style: none; margin: 0; padding: 0; max-height: 220px; overflow: auto; }
+.fila-historial {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid var(--borde);
+  color: var(--texto);
+  padding: 0.45rem 0.2rem;
+  cursor: pointer;
+  text-align: left;
+  font-size: 0.95rem;
+}
+.fila-historial:hover { background: #22244200; color: var(--plec); }
+.h-exp { color: var(--suave); overflow-wrap: anywhere; }
+.h-res { font-weight: 700; white-space: nowrap; }
+
+/* Reglas */
+.tabla-signos { border-collapse: collapse; margin: 0.5rem 0; font-family: ui-monospace, Menlo, monospace; font-size: 1.1rem; }
+.tabla-signos th, .tabla-signos td { width: 2.6rem; height: 2.3rem; text-align: center; border: 1px solid var(--borde); }
+.tabla-signos thead th, .tabla-signos tbody th { background: #22244a; }
+.reglas ul { padding-left: 1.2rem; }
+.reglas li { margin: 0.25rem 0; }
+.ejemplos { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.ejemplo {
+  font-family: ui-monospace, Menlo, monospace;
+  background: var(--tecla);
+  color: var(--texto);
+  border: 1px solid var(--borde);
+  border-radius: 999px;
+  padding: 0.35rem 0.9rem;
+  cursor: pointer;
+}
+.ejemplo:hover { border-color: var(--plec); color: var(--plec); }
+
+.pie { text-align: center; color: var(--suave); font-size: 0.85rem; padding: 1rem 1rem 2.5rem; }
+
+@media (max-width: 760px) {
+  main { grid-template-columns: 1fr; }
+  .calculadora { grid-row: auto; }
+}

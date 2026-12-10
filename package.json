@@ -1,0 +1,15 @@
+{
+  "name": "calculadora-pleccativa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Calculadora de números pleccativos, el 'tercer tipo de número' del meme",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "deploy": "wrangler deploy"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "wrangler": "^4.173.0"
+  }
+}

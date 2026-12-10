@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Calculadora pleccativa · el tercer tipo de número</title>
+  <meta name="description" content="Calculadora de números pleccativos (|3), el 'tercer tipo de número' del meme: además de positivos y negativos.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%237c5cff'/%3E%3Crect x='44' y='18' width='12' height='64' rx='6' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="cabecera">
+    <h1>Calculadora <span class="marca">|pleccativa</span></h1>
+    <p class="lema">Positivo, negativo y… <strong>pleccativo</strong>. El tercer tipo de número que nadie pidió.</p>
+  </header>
+
+  <main>
+    <section class="calculadora" aria-label="Calculadora">
+      <div class="pantalla">
+        <label for="expresion" class="oculto">Operación</label>
+        <input id="expresion" type="text" inputmode="none" autocomplete="off" spellcheck="false"
+               placeholder="Ej.: |3 + 4" aria-describedby="resultado">
+        <output id="resultado" class="resultado" aria-live="polite">0</output>
+        <p id="error" class="error" role="alert" hidden></p>
+      </div>
+
+      <div class="teclado" id="teclado">
+        <button data-accion="borrar-todo" class="tecla funcion" title="Borrar todo">C</button>
+        <button data-accion="borrar" class="tecla funcion" title="Borrar uno" aria-label="Borrar uno">⌫</button>
+        <button data-texto="(" class="tecla funcion">(</button>
+        <button data-texto=")" class="tecla funcion">)</button>
+        <button data-texto=" ÷ " class="tecla op" title="Dividir" aria-label="dividir">÷</button>
+
+        <button data-texto="7" class="tecla">7</button>
+        <button data-texto="8" class="tecla">8</button>
+        <button data-texto="9" class="tecla">9</button>
+        <button data-texto="^" class="tecla op" title="Potencia (exponente entero)" aria-label="potencia">xⁿ</button>
+        <button data-texto=" × " class="tecla op" title="Multiplicar" aria-label="multiplicar">×</button>
+
+        <button data-texto="4" class="tecla">4</button>
+        <button data-texto="5" class="tecla">5</button>
+        <button data-texto="6" class="tecla">6</button>
+        <button data-texto="~" class="tecla op" title="Girar 240° (multiplicar por |1)" aria-label="girar 240 grados">~</button>
+        <button data-texto=" - " class="tecla op" title="Negativo / restar" aria-label="menos">−</button>
+
+        <button data-texto="1" class="tecla">1</button>
+        <button data-texto="2" class="tecla">2</button>
+        <button data-texto="3" class="tecla">3</button>
+        <button data-texto=" | " class="tecla op plec" title="Pleccativo / pleccar" aria-label="pleccativo">|</button>
+        <button data-texto=" + " class="tecla op" title="Positivo / sumar" aria-label="más">+</button>
+
+        <button data-texto="0" class="tecla">0</button>
+        <button data-texto="." class="tecla" aria-label="coma decimal">.</button>
+        <button data-accion="ans" class="tecla funcion" title="Último resultado">Ans</button>
+        <button data-accion="igual" class="tecla igual">=</button>
+      </div>
+      <p class="pista">También puedes escribir con el teclado: <kbd>|</kbd> <kbd>+</kbd> <kbd>-</kbd> <kbd>*</kbd> <kbd>/</kbd> <kbd>^</kbd> <kbd>~</kbd> y <kbd>Enter</kbd>.</p>
+    </section>
+
+    <section class="tarjeta recta" aria-label="Recta de tres direcciones">
+      <h2>La recta de tres direcciones</h2>
+      <svg id="recta" viewBox="0 0 320 300" role="img" aria-label="Recta de tres direcciones con el resultado marcado"></svg>
+      <p class="nota">Los tres signos salen del 0 separados 120°: <b class="c-pos">+</b> a 0°, <b class="c-neg">−</b> a 120° y <b class="c-plec">|</b> a 240°.</p>
+    </section>
+
+    <section class="tarjeta historial" aria-label="Historial">
+      <div class="titulo-fila">
+        <h2>Historial</h2>
+        <button id="limpiar-historial" class="enlace">Borrar</button>
+      </div>
+      <ol id="historial"></ol>
+      <p id="historial-vacio" class="nota">Aún no has hecho ninguna operación.</p>
+    </section>
+
+    <section class="tarjeta reglas" id="reglas">
+      <h2>¿Cómo funcionan los números pleccativos?</h2>
+      <p>Un número normal es positivo (<code>+3</code>) o negativo (<code>-3</code>). Un número <b>pleccativo</b> se escribe con una barra delante: <code>|3</code>. El cero es de todos y no tiene signo.</p>
+
+      <h3>Multiplicar y dividir</h3>
+      <p>Las cantidades se multiplican como siempre y el signo gira según esta tabla:</p>
+      <table class="tabla-signos">
+        <thead><tr><th>×</th><th class="c-pos">+</th><th class="c-neg">−</th><th class="c-plec">|</th></tr></thead>
+        <tbody>
+          <tr><th class="c-pos">+</th><td class="c-pos">+</td><td class="c-neg">−</td><td class="c-plec">|</td></tr>
+          <tr><th class="c-neg">−</th><td class="c-neg">−</td><td class="c-plec">|</td><td class="c-pos">+</td></tr>
+          <tr><th class="c-plec">|</th><td class="c-plec">|</td><td class="c-pos">+</td><td class="c-neg">−</td></tr>
+        </tbody>
+      </table>
+      <p>Así que <b>negativo × negativo = pleccativo</b>. La división deshace la multiplicación, y las potencias enteras hacen girar el signo cada tres pasos: <code>(-2)^2 = |4</code>, <code>(-2)^3 = +8</code>.</p>
+
+      <h3>Sumar, restar y pleccar</h3>
+      <ul>
+        <li><b>Mismo signo:</b> se suman las cantidades. <code>|2 + |3 = |5</code></li>
+        <li><b>Distinto signo y misma cantidad:</b> se anulan. <code>+3 + |3 = 0</code></li>
+        <li><b>Distinto signo:</b> gana el mayor y se reduce en el menor. <code>|3 + 4 = +1</code></li>
+        <li><b>Restar</b> es sumar el número girado 120°: <code>a - b = a + (-b)</code>.</li>
+        <li><b>Pleccar</b> es sumar el número girado 240°: <code>a | b = a + (~b)</code>.</li>
+      </ul>
+      <p><code>-x</code> gira el signo + → − → | → + y <code>~x</code> lo gira al revés + → | → − → +.</p>
+
+      <h3>Rarezas</h3>
+      <ul>
+        <li>Cada número tiene <b>dos opuestos</b>: <code>+3 + -3 = 0</code> y también <code>+3 + |3 = 0</code>.</li>
+        <li>La suma <b>no es asociativa</b>: <code>(5 + -3) + |2 = 0</code>, pero <code>5 + (-3 + |2) = +4</code>. La calculadora opera de izquierda a derecha, y × y ÷ van antes que + − |.</li>
+        <li>Un signo pegado a un número forma parte de él: <code>-2^2</code> es <code>(-2)^2 = |4</code>.</li>
+      </ul>
+
+      <h3>Prueba estos ejemplos</h3>
+      <div class="ejemplos" id="ejemplos">
+        <button class="ejemplo">|3 + 4</button>
+        <button class="ejemplo">|3 - 4</button>
+        <button class="ejemplo">-2 × -3</button>
+        <button class="ejemplo">|2 × |3</button>
+        <button class="ejemplo">-2^2</button>
+        <button class="ejemplo">+6 ÷ -2</button>
+        <button class="ejemplo">+5 | -2</button>
+        <button class="ejemplo">5 + (-3 + |2)</button>
+      </div>
+    </section>
+
+    <section class="tarjeta origen">
+      <h2>¿De dónde sale esto?</h2>
+      <p>Los números pleccativos son un <b>meme</b>, no matemáticas de verdad. Nacieron el 30 de noviembre de 2026 en X, cuando <a href="https://x.com/kittenfacerb" rel="noopener" target="_blank">@kittenfacerb</a> publicó «i made a third type of number» con una recta de tres direcciones y los números |1, |2, |3… dentro de la moda de inventar «nuevos conceptos».</p>
+      <p>El autor original no explicó cómo operar con ellos, y en internet circulan varias propuestas de reglas. Esta calculadora usa el sistema coherente de la librería <a href="https://github.com/davep/pleccative" rel="noopener" target="_blank">pleccative</a> de Dave Pearson (licencia MIT) y está comprobada con los casos de prueba de esa librería.</p>
+      <p class="nota">Más información: <a href="https://pleccative.davep.dev/" rel="noopener" target="_blank">pleccative.davep.dev</a> · <a href="https://knowyourmeme.com/memes/pleccative-numbers" rel="noopener" target="_blank">Know Your Meme</a></p>
+    </section>
+  </main>
+
+  <footer class="pie">Hecho por diversión: no lo uses en tu examen de matemáticas.</footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
