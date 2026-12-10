@@ -167,12 +167,6 @@ export function error() {
   golpe({ dur: 0.08, frec: 400, q: 1, vol: 0.2 });
 }
 
-export function logro() {
-  if (!listo()) return;
-  [0, 4, 7, 12, 16].forEach((n, i) => nota(semitono(784, n), { t: i * 0.07, dur: 0.25, tipo: 'triangle', vol: 0.2 }));
-  [12, 16, 19].forEach((n) => nota(semitono(784, n), { t: 0.4, dur: 0.6, tipo: 'sine', vol: 0.1 }));
-}
-
 export function pestana() {
   if (!listo()) return;
   nota(1174.66, { desde: 900, dur: 0.07, tipo: 'sine', vol: 0.2 });

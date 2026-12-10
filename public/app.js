@@ -19,7 +19,6 @@ const el = {
   historialVacio: $('historial-vacio'),
   hoja: $('hoja-historial'),
   hojaFondo: $('hoja-fondo'),
-  toasts: $('toasts'),
   particulas: $('particulas'),
   pantallaEcu: $('pantalla-ecu'),
   ecuExpresion: $('ecu-expresion'),
@@ -58,7 +57,6 @@ const estado = {
   vibracion: guardado.leer('vibracion', true),
   sonido: guardado.leer('sonido', true),
   cientifica: guardado.leer('cientifica', false),
-  logros: new Set(guardado.leer('logros', [])),
   historial: [],
 };
 {
@@ -256,54 +254,6 @@ function letrero(textoLetrero, pantalla = el.pantalla) {
   l.addEventListener('animationend', () => l.remove());
 }
 
-// Los avisos salen de uno en uno.
-let colaAvisos = Promise.resolve();
-function toast(titulo, detalle) {
-  colaAvisos = colaAvisos.then(() => new Promise((listo) => {
-    mostrarAviso(titulo, detalle);
-    setTimeout(listo, 2300);
-  }));
-}
-
-function mostrarAviso(titulo, detalle) {
-  const t = texto('div', 'toast');
-  const cuerpo = texto('div');
-  cuerpo.append(texto('span', '', titulo));
-  if (detalle) cuerpo.append(texto('small', '', detalle));
-  t.append(cuerpo);
-  el.toasts.append(t);
-  setTimeout(() => t.remove(), 2700);
-}
-
-// Avisos que salen una sola vez, la primera vez que aparece cada regla.
-const LOGROS = {
-  plec: ['Tu primer plecativo', 'El tercer tipo de número'],
-  menosmenos: ['Negativo × negativo', 'da plecativo'],
-  anulados: ['Se anularon', 'Cada número tiene dos opuestos'],
-  raiz: ['Raíz de un no positivo', 'Aquí también tiene solución'],
-  fraccion: ['Resultado exacto', 'Toca el resultado para verlo en decimal'],
-};
-
-function logro(id) {
-  if (estado.logros.has(id)) return;
-  estado.logros.add(id);
-  guardado.escribir('logros', [...estado.logros]);
-  const [titulo, detalle] = LOGROS[id];
-  setTimeout(() => {
-    toast(titulo, detalle);
-    sonido.logro();
-    vibrar('plec');
-  }, 350);
-}
-
-function comprobarLogros(textoExpr, r) {
-  if (r.signo === PLECATIVO && !r.esCero()) logro('plec');
-  if (r.signo === PLECATIVO && /-[^|+]*×\s*\(?-/.test(textoExpr)) logro('menosmenos');
-  if (r.esCero() && /\d/.test(textoExpr) && /[|]/.test(textoExpr) && /[+\-|]\s*\(?\s*[+\-|]?\d/.test(textoExpr)) logro('anulados');
-  if (/√|raiz/.test(textoExpr) && r.signo !== POSITIVO) logro('raiz');
-  if (esFraccion(r)) logro('fraccion');
-}
-
 // ---------------------------------------------------------------------------
 // Calcular
 
@@ -339,7 +289,6 @@ function calcular() {
   sacudir(r.esCero() ? TINTA : COLORES[r.signo]);
 
   anotarHistorial(anterior, r);
-  comprobarLogros(textoExpr, r);
 }
 
 function mostrarError(mensaje) {
@@ -796,7 +745,6 @@ el.btnSonido.addEventListener('click', () => {
   sonido.desbloquear();
   sonido.interruptor(true);
   vibrar('igual');
-  toast(estado.sonido ? 'Sonido activado' : 'Sonido desactivado');
 });
 el.btnVibrar.addEventListener('click', () => {
   estado.vibracion = !estado.vibracion;
@@ -804,7 +752,6 @@ el.btnVibrar.addEventListener('click', () => {
   aplicarVibracion();
   vibrar('igual');
   sonido.interruptor(estado.vibracion);
-  toast(estado.vibracion ? 'Vibración activada' : 'Vibración desactivada');
 });
 
 $('btn-historial').addEventListener('click', () => { vibrar('tecla'); sonido.abrir(); abrirHistorial(); });

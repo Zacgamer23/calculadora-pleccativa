@@ -470,23 +470,6 @@ kbd {
 .h-exp { color: var(--gris); font-family: var(--sans); font-size: 0.98rem; max-width: 100%; overflow: hidden; }
 .h-res { font-weight: 600; font-size: 1.25rem; }
 
-/* Avisos */
-.toasts { position: fixed; top: calc(12px + var(--seguro-arriba)); left: 0; right: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 30; }
-.toast {
-  padding: 8px 14px;
-  border-radius: 8px;
-  font-size: 0.88rem;
-  font-weight: 600;
-  background: var(--tinta);
-  color: var(--papel);
-  box-shadow: 0 6px 16px #0000002e;
-  animation: toast-in 0.26s var(--salto), toast-out 0.2s ease-in 2.2s forwards;
-  max-width: 92vw;
-}
-.toast small { display: block; font-weight: 400; color: #c9c2b2; }
-@keyframes toast-in { from { transform: translateY(-14px); opacity: 0; } }
-@keyframes toast-out { to { transform: translateY(-8px); opacity: 0; } }
-
 /* Confeti de tinta al calcular */
 .particulas { position: fixed; inset: 0; pointer-events: none; z-index: 25; overflow: hidden; }
 .particula {

@@ -208,6 +208,7 @@ async function probarMovil(navegador, url, dispositivo, capturas, errores) {
   assert.ok(notas > 20, `las teclas suenan (${notas})`);
   await pagina.tap('#btn-sonido');
   assert.equal(await pagina.getAttribute('#btn-sonido', 'aria-pressed'), 'false');
+  assert.equal(await pagina.$('.toast, #toasts'), null, 'sin notificaciones');
   const silencio = await pagina.evaluate(() => window.__notas);
   await tocar('ac', '7', '=');
   assert.equal(await pagina.evaluate(() => window.__notas), silencio, 'el sonido se puede quitar');
